@@ -55,11 +55,11 @@ export const routes: Routes = [
       },
       {
         path: 'inicio',
-        data: { title: 'Inicio', roles: ROLES_TODOS },
+        data: { title: 'Inicio', roles: ROLES_MANTENIMIENTO },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./mecanico/inicio.component').then(
+            (m) => m.InicioComponent,
           ),
       },
       {
@@ -126,6 +126,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'ordenes/nuevo',
+        data: { title: 'Nueva orden', roles: ROLES_MANTENIMIENTO },
+        canActivate: [roleGuard],
+        loadComponent: () =>
+          import('./orden/nueva-orden.component').then(
+            (m) => m.NuevaOrdenComponent,
+          ),
+      },
+      {
         path: 'repuestos',
         data: { title: 'Repuestos', roles: ROLES_MANTENIMIENTO },
         canActivate: [roleGuard],
@@ -177,6 +186,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/placeholder/placeholder.component').then(
             (m) => m.PlaceholderComponent,
+          ),
+      },
+      {
+        path: 'mis-reportes',
+        data: { title: 'Mis reportes', roles: ROLES_CONDUCTOR },
+        canActivate: [roleGuard],
+        loadComponent: () =>
+          import('./conductore/mis-reportes.component').then(
+            (m) => m.MisReportesComponent,
           ),
       },
       {

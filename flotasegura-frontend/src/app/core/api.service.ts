@@ -11,6 +11,8 @@ import {
   RepuestoRequest,
   MovimientoInventario,
   MovimientoInventarioRequest,
+  ReporteFalla,
+  Vehiculo,
 } from './models';
 
 type Parametros = Record<string, string | number | boolean>;
@@ -83,5 +85,17 @@ export class ApiService {
 
   getKardex(repuestoId: number): Observable<MovimientoInventario[]> {
     return this.get<MovimientoInventario[]>(`/repuestos/${repuestoId}/movimientos`);
+  }
+
+  getVehiculosFiltrados(): Observable<Vehiculo[]> {
+    return this.get<Vehiculo[]>('/vehiculos');
+  }
+
+  getFallasConductor(conductorId: string): Observable<ReporteFalla[]> {
+    return this.get<ReporteFalla[]>('/fallas', { conductorId });
+  }
+
+  getOrdenesMecanico(mecanicoId: string): Observable<OrdenTrabajo[]> {
+    return this.get<OrdenTrabajo[]>('/ordenes', { mecanicoId });
   }
 }

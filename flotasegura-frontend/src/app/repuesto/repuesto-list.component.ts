@@ -1,9 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { RepuestoService } from '../core/repuesto.service';
 import { Repuesto } from '../core/models';
-import { currency, date } from '../core/format';
+import { currency } from '../core/format';
 
 @Component({
   selector: 'app-repuesto-list',
@@ -12,18 +11,31 @@ import { currency, date } from '../core/format';
     <section class="card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <h2 class="card-title">Repuestos</h2>
-        <button
+        <a
           class="btn btn-primary"
           routerLink="/repuestos/nuevo"
           aria-label="Nuevo repuesto"
         >
           <span class="material-symbols-outlined">add</span>
           Nuevo repuesto
-        </button>
+        </a>
       </div>
 
-      @if (repuestos().length === 0) {
+      @if (cargando()) {
+        <div class="skeleton-table">
+          @for (i of [1, 2, 3]; track i) {
+          <div class="skeleton-row">
+            <div class="skeleton-cell"></div>
+            <div class="skeleton-cell"></div>
+            <div class="skeleton-cell"></div>
+            <div class="skeleton-cell"></div>
+            <div class="skeleton-cell"></div>
+          </div>
+          }
+        </div>
+      } @else if (repuestos().length === 0) {
         <p style="color: var(--color-texto-secundario);">No hay repuestos registrados.</p>
+        <a class="btn btn-primary" routerLink="/repuestos/nuevo">Nuevo repuesto</a>
       } @else {
         <table class="table">
           <thead>
@@ -67,11 +79,45 @@ import { currency, date } from '../core/format';
       }
     </section>
   `,
-  styles: [],
+  styles: [
+    `
+      .skeleton-table {
+        width: 100%;
+      }
+
+      .skeleton-row {
+        display: flex;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--color-borde);
+      }
+
+      .skeleton-cell {
+        flex: 1;
+        height: 16px;
+        background: var(--color-fondo);
+        border-radius: 4px;
+        animation: skeleton 1.5s infinite ease-in-out;
+      }
+
+      @keyframes skeleton {
+        0% {
+          background-color: var(--color-fondo);
+        }
+        50% {
+          background-color: var(--color-borde-input);
+        }
+        100% {
+          background-color: var(--color-fondo);
+        }
+      }
+    `,
+  ],
 })
 export class RepListComponent {
   private readonly router = inject(Router);
   private readonly service = inject(RepuestoService);
+  cargando = signal(true);
 
   repuestos = signal<Repuesto[]>([]);
 
@@ -79,13 +125,14 @@ export class RepListComponent {
     this.service.list().subscribe({
       next: (repuestos: Repuesto[]) => {
         this.repuestos.set(repuestos);
+        this.cargando.set(false);
       },
       error: (err) => {
         console.error('Error al cargar repuestos', err);
+        this.cargando.set(false);
       },
     });
   }
 
   currency = currency;
-  date = date;
 }
