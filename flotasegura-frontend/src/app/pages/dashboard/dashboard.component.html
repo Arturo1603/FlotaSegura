@@ -1,0 +1,50 @@
+<div class="dashboard">
+  @if (error()) {
+    <div class="alert-error" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ error() }}</span>
+      <button class="btn btn-secondary reintentar" type="button" (click)="cargar()">
+        Reintentar
+      </button>
+    </div>
+  }
+
+  <section class="kpis" aria-label="Indicadores de la flota">
+    @if (cargando()) {
+      @for (item of [1, 2, 3, 4, 5]; track item) {
+        <div class="kpi">
+          <div class="skeleton linea-corta"></div>
+          <div class="skeleton linea-valor"></div>
+        </div>
+      }
+    } @else {
+      @for (kpi of kpis(); track kpi.etiqueta) {
+        <article class="kpi">
+          <div class="kpi-cabecera">
+            <span class="kpi-label">{{ kpi.etiqueta }}</span>
+            <span class="kpi-icono" [class]="kpi.clase">
+              <span class="material-symbols-outlined">{{ kpi.icono }}</span>
+            </span>
+          </div>
+          <span class="kpi-value">{{ kpi.valor }}</span>
+        </article>
+      }
+    }
+  </section>
+
+  <section class="card grafico">
+    <div class="grafico-cabecera">
+      <div>
+        <h2 class="card-title">Órdenes de trabajo por estado</h2>
+        <p class="grafico-subtitulo">Distribución actual de las órdenes registradas en el sistema.</p>
+      </div>
+      <span class="badge badge-blue">{{ ordenes().length }} órdenes</span>
+    </div>
+    <div class="grafico-lienzo">
+      <canvas #chart aria-label="Gráfico de órdenes por estado" role="img"></canvas>
+    </div>
+    @if (!cargando() && ordenes().length === 0) {
+      <p class="grafico-vacio">No hay órdenes registradas todavía.</p>
+    }
+  </section>
+</div>

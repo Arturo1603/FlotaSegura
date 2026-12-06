@@ -1,0 +1,150 @@
+:host {
+  display: block;
+}
+
+.login {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+
+.panel-marca {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+  background: linear-gradient(135deg, #13365c 0%, #2e75b6 100%);
+  color: #ffffff;
+}
+
+.marca-contenido {
+  max-width: 420px;
+}
+
+.marca-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-acento);
+  color: var(--color-sidebar);
+  font-size: 30px;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+.marca-nombre {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.marca-frase {
+  margin-top: 8px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.marca-lista {
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.marca-lista li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.marca-lista .material-symbols-outlined {
+  font-size: 20px;
+  color: var(--color-acento);
+}
+
+.panel-formulario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  background: var(--color-superficie);
+}
+
+.formulario-contenedor {
+  width: 100%;
+  max-width: 380px;
+}
+
+.titulo {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-texto);
+}
+
+.subtitulo {
+  margin: 6px 0 24px;
+  color: var(--color-texto-secundario);
+}
+
+.alert-error {
+  margin-bottom: 18px;
+}
+
+.campo {
+  margin-bottom: 18px;
+}
+
+.boton-ingresar {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.enlace-recuperar {
+  display: block;
+  margin-top: 18px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pie {
+  margin-top: 40px;
+  text-align: center;
+  color: var(--color-texto-secundario);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .login {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-marca {
+    padding: 36px 24px;
+  }
+
+  .marca-lista {
+    display: none;
+  }
+
+  .marca-logo {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+
+  .marca-nombre {
+    font-size: 26px;
+  }
+
+  .panel-formulario {
+    padding: 36px 24px;
+  }
+}

@@ -1,0 +1,70 @@
+<div class="shell" [class.sidebar-abierta]="sidebarAbierta()">
+  <aside class="sidebar">
+    <div class="marca">
+      <div class="marca-logo">F</div>
+      <span class="marca-nombre">FlotaSegura</span>
+    </div>
+
+    <div class="divisor"></div>
+
+    <nav class="menu" aria-label="Menú principal">
+      @for (item of menu(); track item.ruta) {
+        <a
+          class="menu-item"
+          [routerLink]="item.ruta"
+          routerLinkActive="activo"
+          (click)="cerrarSidebar()"
+        >
+          <span class="material-symbols-outlined">{{ item.icono }}</span>
+          <span>{{ item.etiqueta }}</span>
+        </a>
+      }
+    </nav>
+  </aside>
+
+  @if (sidebarAbierta()) {
+    <button class="overlay" type="button" aria-label="Cerrar menú" (click)="cerrarSidebar()"></button>
+  }
+
+  <div class="contenido">
+    <header class="topbar">
+      <div class="topbar-izquierda">
+        <button class="btn-menu" type="button" aria-label="Abrir menú" (click)="alternarSidebar()">
+          <span class="material-symbols-outlined">menu</span>
+        </button>
+        <h1 class="page-title">{{ titulo() }}</h1>
+      </div>
+
+      <div class="topbar-derecha">
+        @if (puedeVerAlertas()) {
+          <a class="campana" routerLink="/alertas" aria-label="Alertas pendientes">
+            <span class="material-symbols-outlined">notifications</span>
+            @if (pendientes() > 0) {
+              <span class="contador">{{ pendientes() }}</span>
+            }
+          </a>
+        } @else {
+          <div class="campana" aria-label="Alertas pendientes">
+            <span class="material-symbols-outlined">notifications</span>
+            @if (pendientes() > 0) {
+              <span class="contador">{{ pendientes() }}</span>
+            }
+          </div>
+        }
+
+        <div class="usuario">
+          <span class="usuario-texto">{{ usuario()?.nombres }} · {{ usuario()?.rol }}</span>
+          <div class="avatar">{{ iniciales() }}</div>
+        </div>
+
+        <button class="salir" type="button" (click)="cerrarSesion()" title="Cerrar sesión">
+          <span class="material-symbols-outlined">logout</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="pagina">
+      <router-outlet />
+    </main>
+  </div>
+</div>

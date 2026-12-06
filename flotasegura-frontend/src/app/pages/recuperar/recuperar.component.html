@@ -1,0 +1,49 @@
+<div class="recuperar">
+  <section class="panel">
+    <div class="logo">F</div>
+    <h1 class="titulo">Recuperar contraseña</h1>
+    <p class="subtitulo">
+      Ingresa tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.
+    </p>
+
+    @if (mensaje()) {
+      <div class="alerta-exito" role="status">
+        <span class="material-symbols-outlined">mark_email_read</span>
+        <span>{{ mensaje() }}</span>
+      </div>
+    }
+
+    @if (error()) {
+      <div class="alert-error" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <span>{{ error() }}</span>
+      </div>
+    }
+
+    <form [formGroup]="formulario" (ngSubmit)="recuperar()" novalidate>
+      <div class="campo">
+        <label class="label" for="email">Correo electrónico</label>
+        <input
+          id="email"
+          class="input"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          placeholder="usuario@flotasegura.pe"
+        />
+        @if (formulario.controls.email.touched && formulario.controls.email.invalid) {
+          <span class="field-error">Ingresa un correo electrónico válido.</span>
+        }
+      </div>
+
+      <button class="btn btn-primary" type="submit" [disabled]="cargando()">
+        {{ cargando() ? 'Enviando...' : 'Enviar enlace' }}
+      </button>
+    </form>
+
+    <a class="volver" routerLink="/login">
+      <span class="material-symbols-outlined">arrow_back</span>
+      Volver al inicio de sesión
+    </a>
+  </section>
+</div>

@@ -1,0 +1,154 @@
+package pe.flotasegura.vehiculo.controller;
+
+import pe.flotasegura.vehiculo.dto.LecturaKilometrajeRequest;
+import pe.flotasegura.vehiculo.dto.LecturaKilometrajeResponse;
+import pe.flotasegura.vehiculo.dto.VehiculoRequest;
+import pe.flotasegura.vehiculo.dto.VehiculoResponse;
+import pe.flotasegura.vehiculo.model.LecturaKilometraje;
+import pe.flotasegura.vehiculo.model.Vehiculo;
+import pe.flotasegura.vehiculo.service.VehiculoService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@Tag(name = "Vehículos", description = "Operaciones sobre los vehículos de la flota.")
+@RestController
+@RequestMapping("/api/v1/vehiculos")
+public class VehiculoController {
+
+    private final VehiculoService vehiculoService;
+
+    public VehiculoController(VehiculoService vehiculoService) {
+        this.vehiculoService = vehiculoService;
+    }
+
+    @Operation(
+            summary = "Registrar un vehículo",
+            description = "Crea un vehículo. La placa no puede repetirse y el conductor, si se indica, debe existir."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Vehículo creado correctamente."),
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos."),
+            @ApiResponse(responseCode = "404", description = "El conductor indicado no existe."),
+            @ApiResponse(responseCode = "422", description = "Ya existe un vehículo con esa placa.")
+    })
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public VehiculoResponse registrar(@Valid @RequestBody VehiculoRequest request) {
+        Vehiculo vehiculo = vehiculoService.registrar(request);
+        return VehiculoResponse.from(vehiculo);
+    }
+
+    @Operation(
+            summary = "Listar vehículos",
+            description = "Devuelve todos los vehículos registrados."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de vehículos.")
+    })
+    @GetMapping
+    public List<VehiculoResponse> listar() {
+        return vehiculoService.listar().stream().map(VehiculoResponse::from).toList();
+    }
+
+    @Operation(
+            summary = "Consultar un vehículo",
+            description = "Devuelve un vehículo por su identificador."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Vehículo encontrado."),
+            @ApiResponse(responseCode = "404", description = "El vehículo no existe.")
+    })
+    @GetMapping("/{id}")
+    public VehiculoResponse buscarPorId(
+            @Parameter(description = "Identificador del vehículo.", example = "1")
+            @PathVariable Long id) {
+        return VehiculoResponse.from(vehiculoService.buscarPorId(id));
+    }
+
+    @Operation(
+            summary = "Actualizar un vehículo",
+            description = "Actualiza los datos de un vehículo existente."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Vehículo actualizado correctamente."),
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos."),
+            @ApiResponse(responseCode = "404", description = "El vehículo o el conductor no existen."),
+            @ApiResponse(responseCode = "422", description = "Ya existe un vehículo con esa placa.")
+    })
+    @PutMapping("/{id}")
+    public VehiculoResponse actualizar(
+            @Parameter(description = "Identificador del vehículo.", example = "1")
+            @PathVariable Long id,
+            @Valid @RequestBody VehiculoRequest request) {
+        Vehiculo vehiculo = vehiculoService.actualizar(id, request);
+        return VehiculoResponse.from(vehiculo);
+    }
+
+    @Operation(
+            summary = "Eliminar un vehículo",
+            description = "Elimina un vehículo existente."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Vehículo eliminado correctamente."),
+            @ApiResponse(responseCode = "404", description = "El vehículo no existe.")
+    })
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(
+            @Parameter(description = "Identificador del vehículo.", example = "1")
+            @PathVariable Long id) {
+        vehiculoService.eliminar(id);
+    }
+
+    @Operation(
+            summary = "Registrar lectura de kilometraje",
+            description = "Registra una lectura de kilometraje para un vehículo y actualiza su kilometraje actual."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Lectura registrada correctamente."),
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos."),
+            @ApiResponse(responseCode = "404", description = "El vehículo o el usuario no existen.")
+    })
+    @PostMapping("/{id}/kilometraje")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LecturaKilometrajeResponse registrarKilometraje(
+            @Parameter(description = "Identificador del vehículo.", example = "1")
+            @PathVariable Long id,
+            @Valid @RequestBody LecturaKilometrajeRequest request) {
+        LecturaKilometraje lectura = vehiculoService.registrarKilometraje(id, request);
+        return LecturaKilometrajeResponse.from(lectura);
+    }
+
+    @Operation(
+            summary = "Listar lecturas de kilometraje",
+            description = "Devuelve las lecturas de kilometraje de un vehículo, de la más reciente a la más antigua."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de lecturas."),
+            @ApiResponse(responseCode = "404", description = "El vehículo no existe.")
+    })
+    @GetMapping("/{id}/kilometraje")
+    public List<LecturaKilometrajeResponse> listarKilometrajes(
+            @Parameter(description = "Identificador del vehículo.", example = "1")
+            @PathVariable Long id) {
+        return vehiculoService.listarKilometrajes(id).stream()
+                .map(LecturaKilometrajeResponse::from)
+                .toList();
+    }
+}
