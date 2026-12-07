@@ -34,17 +34,10 @@ En esta primera fase están disponibles los módulos de **roles** y **usuarios**
    CREATE DATABASE flota_mantenimiento;
    ```
 
-2. Credenciales de conexión. El proyecto trae **valores por defecto para
-   desarrollo local** (`localhost:5432/flota_mantenimiento`, usuario y clave
-   `postgres`), así que si tu PostgreSQL local usa esos valores no necesitas
-   configurar nada más.
-
-   Si tus credenciales son distintas, tienes dos opciones sin versionar secretos:
-   - Variables de entorno: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
-     `SPRING_DATASOURCE_PASSWORD`.
-   - O copiar `application-local.properties.example` a
-     `application-local.properties` (ignorado por Git) y ajustar tus valores.
-     Ese archivo se importa de forma opcional y tiene prioridad.
+2. Credenciales de conexión. Por defecto se usa PostgreSQL local en
+   `localhost:5432/flota_mantenimiento` con usuario y clave `postgres`.
+   Si tus credenciales locales son distintas, edítalas en
+   `src/main/resources/application.properties`.
 
 ## Cómo ejecutarlo
 
