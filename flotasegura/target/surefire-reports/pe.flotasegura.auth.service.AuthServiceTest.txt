@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: pe.flotasegura.auth.service.AuthServiceTest
--------------------------------------------------------------------------------
-Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in pe.flotasegura.auth.service.AuthServiceTest

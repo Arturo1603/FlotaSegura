@@ -1,1 +1,15 @@
 .atl/
+
+# Build artifacts
+flotasegura/target/
+
+# IDE
+.idea/
+*.iml
+
+# Local environment / secrets
+application-local.properties
+**/application-local.properties
+
+# Angular cache
+flotasegura-frontend/.angular/

@@ -1,0 +1,5 @@
+# Copia este archivo a application-local.properties (ignorado por Git)
+# y reemplaza los valores con los de tu entorno local.
+spring.datasource.url=jdbc:postgresql://localhost:5432/flota_mantenimiento
+spring.datasource.username=postgres
+spring.datasource.password=CAMBIAR
