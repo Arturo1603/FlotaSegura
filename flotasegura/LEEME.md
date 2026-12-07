@@ -34,20 +34,17 @@ En esta primera fase están disponibles los módulos de **roles** y **usuarios**
    CREATE DATABASE flota_mantenimiento;
    ```
 
-2. Configura las credenciales de conexión en un archivo local **no versionado**.
-   Copia `application-local.properties.example` (en la raíz del módulo
-   `flotasegura/`) a `application-local.properties` y ajusta tus valores:
+2. Credenciales de conexión. El proyecto trae **valores por defecto para
+   desarrollo local** (`localhost:5432/flota_mantenimiento`, usuario y clave
+   `postgres`), así que si tu PostgreSQL local usa esos valores no necesitas
+   configurar nada más.
 
-   ```properties
-   spring.datasource.url=jdbc:postgresql://localhost:5432/flota_mantenimiento
-   spring.datasource.username=TU_USUARIO
-   spring.datasource.password=TU_PASSWORD
-   ```
-
-   `src/main/resources/application.properties` importa ese archivo de forma
-   opcional (`spring.config.import=optional:file:./application-local.properties`),
-   por lo que las credenciales no se versionan. Ejecuta la aplicación desde la
-   carpeta `flotasegura/` para que se resuelva la ruta.
+   Si tus credenciales son distintas, tienes dos opciones sin versionar secretos:
+   - Variables de entorno: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
+     `SPRING_DATASOURCE_PASSWORD`.
+   - O copiar `application-local.properties.example` a
+     `application-local.properties` (ignorado por Git) y ajustar tus valores.
+     Ese archivo se importa de forma opcional y tiene prioridad.
 
 ## Cómo ejecutarlo
 

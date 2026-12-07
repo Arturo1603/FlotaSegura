@@ -1,5 +1,8 @@
-# Copia este archivo a application-local.properties (ignorado por Git)
-# y reemplaza los valores con los de tu entorno local.
+# OPCIONAL. Copia este archivo a application-local.properties (ignorado por Git)
+# solo si tus credenciales locales difieren de los valores por defecto.
+# Por defecto la app usa: jdbc:postgresql://localhost:5432/flota_mantenimiento
+# con usuario/clave "postgres". También puedes usar variables de entorno:
+#   SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD
 spring.datasource.url=jdbc:postgresql://localhost:5432/flota_mantenimiento
 spring.datasource.username=postgres
 spring.datasource.password=CAMBIAR
