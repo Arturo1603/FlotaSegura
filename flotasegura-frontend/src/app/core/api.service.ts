@@ -3,15 +3,28 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   Alerta,
+  CambioPasswordRequest,
   Dashboard,
+  DocumentoVehicular,
+  DocumentoVehicularRequest,
   LoginResponse,
   MensajeResponse,
   OrdenTrabajo,
+  PerfilRequest,
+  PlanMantenimiento,
+  PlanMantenimientoRequest,
+  ProgramacionMantenimiento,
+  ProgramacionMantenimientoRequest,
+  ReporteFalla,
+  ReporteFallaRequest,
   Repuesto,
   RepuestoRequest,
   MovimientoInventario,
   MovimientoInventarioRequest,
-  ReporteFalla,
+  Rol,
+  RolRequest,
+  Usuario,
+  UsuarioRequest,
   Vehiculo,
 } from './models';
 
@@ -97,5 +110,77 @@ export class ApiService {
 
   getOrdenesMecanico(mecanicoId: string): Observable<OrdenTrabajo[]> {
     return this.get<OrdenTrabajo[]>('/ordenes', { mecanicoId });
+  }
+
+  getUsuarios(): Observable<Usuario[]> {
+    return this.get<Usuario[]>('/usuarios');
+  }
+
+  createUsuario(body: UsuarioRequest): Observable<Usuario> {
+    return this.post<Usuario>('/usuarios', body);
+  }
+
+  getRoles(): Observable<Rol[]> {
+    return this.get<Rol[]>('/roles');
+  }
+
+  createRol(body: RolRequest): Observable<Rol> {
+    return this.post<Rol>('/roles', body);
+  }
+
+  getDocumentos(vehiculoId: number): Observable<DocumentoVehicular[]> {
+    return this.get<DocumentoVehicular[]>(`/vehiculos/${vehiculoId}/documentos`);
+  }
+
+  createDocumento(
+    vehiculoId: number,
+    body: DocumentoVehicularRequest,
+  ): Observable<DocumentoVehicular> {
+    return this.post<DocumentoVehicular>(`/vehiculos/${vehiculoId}/documentos`, body);
+  }
+
+  getPlanes(): Observable<PlanMantenimiento[]> {
+    return this.get<PlanMantenimiento[]>('/planes');
+  }
+
+  createPlan(body: PlanMantenimientoRequest): Observable<PlanMantenimiento> {
+    return this.post<PlanMantenimiento>('/planes', body);
+  }
+
+  getProgramaciones(): Observable<ProgramacionMantenimiento[]> {
+    return this.get<ProgramacionMantenimiento[]>('/programaciones');
+  }
+
+  createProgramacion(
+    body: ProgramacionMantenimientoRequest,
+  ): Observable<ProgramacionMantenimiento> {
+    return this.post<ProgramacionMantenimiento>('/programaciones', body);
+  }
+
+  getAlertas(atendida?: boolean): Observable<Alerta[]> {
+    return this.get<Alerta[]>(
+      '/alertas',
+      atendida === undefined ? undefined : { atendida },
+    );
+  }
+
+  atenderAlerta(id: number): Observable<Alerta> {
+    return this.patch<Alerta>(`/alertas/${id}/atender`, {});
+  }
+
+  createFalla(body: ReporteFallaRequest): Observable<ReporteFalla> {
+    return this.post<ReporteFalla>('/fallas', body);
+  }
+
+  getPerfil(id: number): Observable<Usuario> {
+    return this.get<Usuario>(`/auth/me/${id}`);
+  }
+
+  updatePerfil(body: PerfilRequest): Observable<Usuario> {
+    return this.put<Usuario>('/auth/perfil', body);
+  }
+
+  cambiarPassword(body: CambioPasswordRequest): Observable<MensajeResponse> {
+    return this.put<MensajeResponse>('/auth/password', body);
   }
 }

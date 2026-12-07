@@ -11,7 +11,7 @@ import { currency, date } from '../core/format';
   imports: [ReactiveFormsModule],
   template: `
     <section class="card">
-      <h2 class="card-title">Movimiento de inventario - {{ repuestoNombre }}</h2>
+      <h2 class="card-title">Movimiento de inventario - {{ repuestoNombre() }}</h2>
       <form [formGroup]="form" (ngSubmit)="onSubmit()">
         @if (form.get('tipo')?.touched && form.get('tipo')?.errors?.['required']) {
           <div class="field-error">El tipo es obligatorio</div>
@@ -31,7 +31,7 @@ import { currency, date } from '../core/format';
           <div class="field-error">Máximo 150 caracteres</div>
         }
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="tipo">Tipo</label>
           <select formControlName="tipo" id="tipo">
             <option value="" disabled>Seleccionar tipo</option>
@@ -40,12 +40,12 @@ import { currency, date } from '../core/format';
           </select>
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="cantidad">Cantidad</label>
           <input formControlName="cantidad" id="cantidad" type="number" min="1" required />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="motivo">Motivo</label>
           <input formControlName="motivo" id="motivo" type="text" placeholder="Motivo del movimiento" maxlength="150" />
         </div>
@@ -57,7 +57,13 @@ import { currency, date } from '../core/format';
       </form>
     </section>
   `,
-  styles: [],
+  styles: [
+    `
+      .campo {
+        margin-bottom: 16px;
+      }
+    `,
+  ],
 })
 export class MovimientosRepuestoComponent {
   private readonly router = inject(Router);
@@ -79,9 +85,14 @@ export class MovimientosRepuestoComponent {
   constructor() {
     const nav = this.router.getCurrentNavigation();
     const state = nav?.extras?.state;
-    if (state && state['repuestoId']) {
-      this.repuestoId.set(state['repuestoId']);
-      this.repuestoNombre.set('Repuesto #' + state['repuestoId']);
+    const paramId = this.route.snapshot.paramMap.get('id');
+    const id = Number(state?.['repuestoId'] ?? paramId);
+    if (!Number.isNaN(id) && id > 0) {
+      this.repuestoId.set(id);
+      this.service.getById(id).subscribe({
+        next: (repuesto) => this.repuestoNombre.set(repuesto.nombre),
+        error: () => this.repuestoNombre.set(`Repuesto #${id}`),
+      });
     }
   }
 

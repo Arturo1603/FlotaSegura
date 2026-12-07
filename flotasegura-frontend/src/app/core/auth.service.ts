@@ -47,6 +47,16 @@ export class AuthService {
     );
   }
 
+  updateUsuario(usuario: UsuarioSesion): void {
+    const actual = this.sesion();
+    if (!actual) {
+      return;
+    }
+    const actualizada: Sesion = { ...actual, usuario };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(actualizada));
+    this.aplicarSesion(actualizada);
+  }
+
   logout(): void {
     localStorage.removeItem(SESSION_KEY);
     this.usuario.set(null);

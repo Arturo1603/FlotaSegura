@@ -67,8 +67,8 @@ export const routes: Routes = [
         data: { title: 'Usuarios', roles: ROLES_ADMIN },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/usuarios/usuario-list.component').then(
+            (m) => m.UsuarioListComponent,
           ),
       },
       {
@@ -76,8 +76,8 @@ export const routes: Routes = [
         data: { title: 'Roles', roles: ROLES_ADMIN },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/roles/rol-list.component').then(
+            (m) => m.RolListComponent,
           ),
       },
       {
@@ -94,8 +94,8 @@ export const routes: Routes = [
         data: { title: 'Documentos', roles: ROLES_GESTION },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/documentos/documento-list.component').then(
+            (m) => m.DocumentoListComponent,
           ),
       },
       {
@@ -103,8 +103,8 @@ export const routes: Routes = [
         data: { title: 'Planes de mantenimiento', roles: ROLES_GESTION },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/planes/plan-list.component').then(
+            (m) => m.PlanListComponent,
           ),
       },
       {
@@ -112,8 +112,8 @@ export const routes: Routes = [
         data: { title: 'Programaciones', roles: ROLES_GESTION },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/programaciones/programacion-list.component').then(
+            (m) => m.ProgramacionListComponent,
           ),
       },
       {
@@ -175,17 +175,17 @@ export const routes: Routes = [
         data: { title: 'Alertas', roles: ROLES_MANTENIMIENTO },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/alertas/alerta-list.component').then(
+            (m) => m.AlertaListComponent,
           ),
       },
       {
-        path: 'mis-reportes',
-        data: { title: 'Mis reportes', roles: ROLES_CONDUCTOR },
+        path: 'perfil',
+        data: { title: 'Mi perfil', roles: ROLES_TODOS },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/perfil/perfil.component').then(
+            (m) => m.PerfilComponent,
           ),
       },
       {
@@ -202,8 +202,8 @@ export const routes: Routes = [
         data: { title: 'Reportar falla', roles: ROLES_CONDUCTOR },
         canActivate: [roleGuard],
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./conductore/reportar-falla.component').then(
+            (m) => m.ReportarFallaComponent,
           ),
       },
     ],

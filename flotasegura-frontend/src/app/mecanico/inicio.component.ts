@@ -1,12 +1,10 @@
 import { Component, inject, signal, computed } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { OrdenTrabajo } from '../core/models';
 
 @Component({
   selector: 'app-inicio',
-  imports: [RouterLink],
   template: `
     <section class="card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
@@ -17,7 +15,7 @@ import { OrdenTrabajo } from '../core/models';
         <p style="color: var(--color-texto-secundario);">No hay órdenes asignadas.</p>
       } @else {
         <div class="ordenes-group">
-          @for (o of ordenesABiertas(); track o.id) {
+          @for (o of ordenesAbiertas(); track o.id) {
           <div class="orden-item">
             <span class="orden-codigo">Código: {{ o.codigo }}</span>
             <span class="orden-estado">Estado: ABIERTA</span>
@@ -72,7 +70,7 @@ export class InicioComponent {
   mecanicoId = computed(() => this.auth.usuario()?.id ?? null);
 
   ordenes = signal<OrdenTrabajo[]>([]);
-  ordenesABiertas = signal<OrdenTrabajo[]>([]);
+  ordenesAbiertas = signal<OrdenTrabajo[]>([]);
   ordenesEnProceso = signal<OrdenTrabajo[]>([]);
   ordenesCerradas = signal<OrdenTrabajo[]>([]);
 
@@ -84,7 +82,7 @@ export class InicioComponent {
     const id = this.mecanicoId();
     if (id === null) {
       this.ordenes.set([]);
-      this.ordenesABiertas.set([]);
+      this.ordenesAbiertas.set([]);
       this.ordenesEnProceso.set([]);
       this.ordenesCerradas.set([]);
       return;
@@ -92,7 +90,7 @@ export class InicioComponent {
     this.apiService.get<OrdenTrabajo[]>('/ordenes', { mecanicoId: String(id) }).subscribe({
       next: (ordenes: OrdenTrabajo[]) => {
         this.ordenes.set(ordenes);
-        this.ordenesABiertas.set(ordenes.filter((o) => o.estado === 'ABIERTA'));
+        this.ordenesAbiertas.set(ordenes.filter((o) => o.estado === 'ABIERTA'));
         this.ordenesEnProceso.set(ordenes.filter((o) => o.estado === 'EN_PROCESO'));
         this.ordenesCerradas.set(ordenes.filter((o) => o.estado === 'CERRADA'));
       },

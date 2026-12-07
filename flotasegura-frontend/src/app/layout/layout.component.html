@@ -52,10 +52,10 @@
           </div>
         }
 
-        <div class="usuario">
+        <a class="usuario" routerLink="/perfil" title="Mi perfil">
           <span class="usuario-texto">{{ usuario()?.nombres }} · {{ usuario()?.rol }}</span>
           <div class="avatar">{{ iniciales() }}</div>
-        </div>
+        </a>
 
         <button class="salir" type="button" (click)="cerrarSesion()" title="Cerrar sesión">
           <span class="material-symbols-outlined">logout</span>

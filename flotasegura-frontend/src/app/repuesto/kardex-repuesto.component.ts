@@ -11,7 +11,7 @@ import { currency, date } from '../core/format';
   imports: [DatePipe],
   template: `
     <section class="card">
-      <h2 class="card-title">Kardex - {{ repuestoNombre }}</h2>
+      <h2 class="card-title">Kardex - {{ repuestoNombre() }}</h2>
       @if (movimientos().length === 0) {
         <div class="empty-state">
           <span class="material-symbols-outlined">inventory</span>
@@ -71,9 +71,14 @@ export class KardexRepuestoComponent {
   constructor() {
     const nav = this.router.getCurrentNavigation();
     const state = nav?.extras?.state;
-    if (state && state['repuestoId']) {
-      this.repuestoId.set(state['repuestoId']);
-      this.repuestoNombre.set('Repuesto #' + state['repuestoId']);
+    const paramId = this.route.snapshot.paramMap.get('id');
+    const id = Number(state?.['repuestoId'] ?? paramId);
+    if (!Number.isNaN(id) && id > 0) {
+      this.repuestoId.set(id);
+      this.service.getById(id).subscribe({
+        next: (repuesto) => this.repuestoNombre.set(repuesto.nombre),
+        error: () => this.repuestoNombre.set(`Repuesto #${id}`),
+      });
     }
 
     effect(() => {

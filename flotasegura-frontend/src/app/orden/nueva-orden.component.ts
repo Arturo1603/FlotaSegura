@@ -11,9 +11,12 @@ import { Observable } from 'rxjs';
   template: `
     <section class="card">
       <h2 class="card-title">{{ titulo() }}</h2>
+      @if (error()) {
+        <div class="alert-error" style="margin: 12px 0;">{{ error() }}</div>
+      }
       <form [formGroup]="form" (ngSubmit)="onSubmit()">
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="vehiculoId">Vehículo</label>
           <select formControlName="vehiculoId" id="vehiculoId" required>
             <option value="">Seleccionar vehículo</option>
@@ -26,7 +29,7 @@ import { Observable } from 'rxjs';
           }
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="tipo">Tipo</label>
           <select formControlName="tipo" id="tipo" required>
             <option value="">Seleccionar tipo</option>
@@ -44,20 +47,20 @@ import { Observable } from 'rxjs';
         </div>
 
         @if (esPreventa()) {
-          <div class="input">
+          <div class="campo">
             <label class="label" for="programacionId">Programación ID</label>
             <input formControlName="programacionId" id="programacionId" type="number" placeholder="ID programación" />
           </div>
         }
 
         @if (!esPreventa()) {
-          <div class="input">
+          <div class="campo">
             <label class="label" for="reporteId">Reporte ID</label>
             <input formControlName="reporteId" id="reporteId" type="number" placeholder="ID reporte" />
           </div>
         }
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="mecanicoId">Mecánico ID</label>
           <input formControlName="mecanicoId" id="mecanicoId" type="number" required />
           @if (form.get('mecanicoId')?.touched && form.get('mecanicoId')?.errors?.['required']) {
@@ -65,17 +68,17 @@ import { Observable } from 'rxjs';
           }
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="descripcion">Descripción</label>
           <input formControlName="descripcion" id="descripcion" type="text" placeholder="Descripción de la orden" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="kmIngreso">Km Ingreso</label>
           <input formControlName="kmIngreso" id="kmIngreso" type="number" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="costoManoObra">Costo Mano de Obra</label>
           <input formControlName="costoManoObra" id="costoManoObra" type="number" required />
           @if (form.get('costoManoObra')?.touched && form.get('costoManoObra')?.errors?.['required']) {
@@ -86,7 +89,7 @@ import { Observable } from 'rxjs';
           }
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="codigo">Código</label>
           <input formControlName="codigo" id="codigo" type="text" placeholder="Código opcional (backend lo genera si está vacío)" />
         </div>
@@ -98,13 +101,20 @@ import { Observable } from 'rxjs';
       </form>
     </section>
   `,
-  styles: [],
+  styles: [
+    `
+      .campo {
+        margin-bottom: 16px;
+      }
+    `,
+  ],
 })
 export class NuevaOrdenComponent {
   private readonly apiService = inject(ApiService);
   private readonly router = inject(Router);
 
   titulo = signal<string>('Nueva orden de trabajo');
+  error = signal<string | null>(null);
   vehiculos = signal<Vehiculo[]>([]);
 
   esPreventa = computed(() => this.form.get('tipo')?.value === 'PREVENTIVO');
@@ -139,18 +149,44 @@ export class NuevaOrdenComponent {
   }
 
   onSubmit(): void {
+    this.error.set(null);
+
     if (this.form.invalid) {
+      this.form.markAllAsTouched();
       return;
     }
 
-    const valores = this.form.value as Partial<OrdenTrabajo>;
+    const valores = this.form.getRawValue();
+    const tipo = valores.tipo;
 
-    this.apiService.post<OrdenTrabajo>('/ordenes', valores).subscribe({
+    if (tipo === 'PREVENTIVO' && (valores.programacionId === null || valores.programacionId === undefined)) {
+      this.error.set('Una orden preventiva requiere una programación.');
+      return;
+    }
+
+    if (tipo === 'CORRECTIVO' && (valores.reporteId === null || valores.reporteId === undefined)) {
+      this.error.set('Una orden correctiva requiere un reporte de falla.');
+      return;
+    }
+
+    const body = {
+      vehiculoId: valores.vehiculoId,
+      tipo,
+      mecanicoId: valores.mecanicoId,
+      kmIngreso: valores.kmIngreso,
+      costoManoObra: valores.costoManoObra,
+      codigo: (valores.codigo ?? '').trim() || null,
+      programacionId: tipo === 'PREVENTIVO' ? valores.programacionId : null,
+      reporteId: tipo === 'CORRECTIVO' ? valores.reporteId : null,
+    };
+
+    this.apiService.post<OrdenTrabajo>('/ordenes', body).subscribe({
       next: () => {
         this.router.navigate(['/ordenes']);
       },
       error: (err) => {
         console.error('Error al crear orden', err);
+        this.error.set('No se pudo crear la orden. Revisa los datos e inténtalo de nuevo.');
       },
     });
   }

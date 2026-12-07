@@ -185,6 +185,16 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  border-radius: var(--radio-control);
+  padding: 4px 6px;
+  transition: background-color 0.15s ease;
+}
+
+.usuario:hover {
+  background: var(--color-fondo);
+  text-decoration: none;
 }
 
 .usuario-texto {

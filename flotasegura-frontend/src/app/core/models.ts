@@ -204,3 +204,75 @@ export interface MovimientoInventarioRequest {
   cantidad: number;
   motivo: string;
 }
+
+export interface UsuarioRequest {
+  rolId: number;
+  nombres: string;
+  apellidos: string;
+  email: string;
+  password: string;
+  nroLicencia: string | null;
+  activo: boolean;
+}
+
+export interface RolRequest {
+  nombre: string;
+  descripcion: string;
+}
+
+export interface DocumentoVehicularRequest {
+  tipo: string;
+  numero: string | null;
+  fechaEmision: string | null;
+  fechaVencimiento: string | null;
+  archivoUrl: string | null;
+}
+
+export interface PlanMantenimientoRequest {
+  nombre: string;
+  tipoVehiculo: string | null;
+  intervaloKm: number | null;
+  intervaloDias: number | null;
+  toleranciaKm: number | null;
+  activo: boolean;
+}
+
+export interface ProgramacionMantenimientoRequest {
+  vehiculoId: number;
+  planId: number;
+  ultimoKm: number | null;
+  ultimaFecha: string | null;
+  proximoKm: number | null;
+  proximaFecha: string | null;
+  estado: string;
+}
+
+export interface AlertaRequest {
+  vehiculoId: number;
+  tipo: string;
+  nivel: string;
+  mensaje: string;
+}
+
+export interface ReporteFallaRequest {
+  vehiculoId: number;
+  conductorId: number;
+  descripcion: string;
+  severidad: string;
+  fotoUrl: string | null;
+  estado: string;
+}
+
+export interface PerfilRequest {
+  usuarioId: number;
+  nombres: string;
+  apellidos: string;
+  email: string;
+  nroLicencia: string | null;
+}
+
+export interface CambioPasswordRequest {
+  usuarioId: number;
+  passwordActual: string;
+  passwordNueva: string;
+}

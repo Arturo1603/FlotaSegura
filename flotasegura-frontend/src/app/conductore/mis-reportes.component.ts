@@ -1,12 +1,10 @@
 import { Component, inject, signal, computed } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { ReporteFalla } from '../core/models';
 
 @Component({
   selector: 'app-mis-reportes',
-  imports: [RouterLink],
   template: `
     <section class="card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">

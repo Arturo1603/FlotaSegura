@@ -47,27 +47,27 @@ import { currency } from '../core/format';
           <div class="field-error">El costo unitario debe ser como mínimo 0</div>
         }
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="codigo">Código</label>
           <input formControlName="codigo" id="codigo" type="text" placeholder="EJ: REP-010" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="nombre">Nombre</label>
           <input formControlName="nombre" id="nombre" type="text" placeholder="EJ: Filtro de aire nuevo" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="unidadMedida">Unidad de medida</label>
           <input formControlName="unidadMedida" id="unidadMedida" type="text" placeholder="EJ: UNIT" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="stockMinimo">Stock mínimo</label>
           <input formControlName="stockMinimo" id="stockMinimo" type="number" min="0" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="costoUnitario">Costo unitario</label>
           <input formControlName="costoUnitario" id="costoUnitario" type="number" min="0" step="0.01" />
         </div>
@@ -79,7 +79,13 @@ import { currency } from '../core/format';
       </form>
     </section>
   `,
-  styles: [],
+  styles: [
+    `
+      .campo {
+        margin-bottom: 16px;
+      }
+    `,
+  ],
 })
 export class FormularioRepuestoComponent {
   private readonly router = inject(Router);

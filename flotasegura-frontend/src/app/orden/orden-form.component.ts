@@ -12,7 +12,7 @@ import { Vehiculo, OrdenTrabajo } from '../core/models';
       <h2 class="card-title">{{ titulo() }}</h2>
       <form [formGroup]="form" (ngSubmit)="onSubmit()">
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="vehiculoId">Vehículo</label>
           <select formControlName="vehiculoId" id="vehiculoId" required>
             <option value="">Seleccionar vehículo</option>
@@ -25,7 +25,7 @@ import { Vehiculo, OrdenTrabajo } from '../core/models';
           }
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="tipo">Tipo</label>
           <select formControlName="tipo" id="tipo" required>
             <option value="">Seleccionar tipo</option>
@@ -41,13 +41,13 @@ import { Vehiculo, OrdenTrabajo } from '../core/models';
         </div>
 
         @if (esPreventa()) {
-          <div class="input">
+          <div class="campo">
             <label class="label" for="programacionId">Programación ID</label>
             <input formControlName="programacionId" id="programacionId" type="number" placeholder="ID programación" />
           </div>
         }
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="mecanicoId">Mecánico ID</label>
           <input formControlName="mecanicoId" id="mecanicoId" type="number" required />
           @if (form.get('mecanicoId')?.touched && form.get('mecanicoId')?.errors?.['required']) {
@@ -55,17 +55,17 @@ import { Vehiculo, OrdenTrabajo } from '../core/models';
           }
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="descripcion">Descripción</label>
           <input formControlName="descripcion" id="descripcion" type="text" placeholder="Descripción de la orden" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="kmIngreso">Km Ingreso</label>
           <input formControlName="kmIngreso" id="kmIngreso" type="number" />
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="costoManoObra">Costo Mano de Obra</label>
           <input formControlName="costoManoObra" id="costoManoObra" type="number" required />
           @if (form.get('costoManoObra')?.touched && form.get('costoManoObra')?.errors?.['required']) {
@@ -76,7 +76,7 @@ import { Vehiculo, OrdenTrabajo } from '../core/models';
           }
         </div>
 
-        <div class="input">
+        <div class="campo">
           <label class="label" for="codigo">Código</label>
           <input formControlName="codigo" id="codigo" type="text" placeholder="Código opcional" />
         </div>
@@ -88,7 +88,13 @@ import { Vehiculo, OrdenTrabajo } from '../core/models';
       </form>
     </section>
   `,
-  styles: [],
+  styles: [
+    `
+      .campo {
+        margin-bottom: 16px;
+      }
+    `,
+  ],
 })
 export class OrdenFormComponent {
   private readonly apiService = inject(ApiService);
