@@ -2,6 +2,11 @@ package pe.flotasegura.vehiculo.service;
 
 import pe.flotasegura.common.exception.RecursoNoEncontradoException;
 import pe.flotasegura.common.exception.ReglaNegocioException;
+import pe.flotasegura.mantenimiento.model.PlanMantenimiento;
+import pe.flotasegura.mantenimiento.model.ProgramacionMantenimiento;
+import pe.flotasegura.mantenimiento.repository.PlanMantenimientoRepository;
+import pe.flotasegura.mantenimiento.repository.ProgramacionMantenimientoRepository;
+import pe.flotasegura.mantenimiento.service.EstadoMantenimientoService;
 import pe.flotasegura.rol.model.Rol;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
@@ -19,9 +24,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,6 +48,15 @@ class VehiculoServiceTest {
     @Mock
     private LecturaKilometrajeRepository lecturaKilometrajeRepository;
 
+    @Mock
+    private PlanMantenimientoRepository planMantenimientoRepository;
+
+    @Mock
+    private ProgramacionMantenimientoRepository programacionMantenimientoRepository;
+
+    @Mock
+    private EstadoMantenimientoService estadoMantenimientoService;
+
     @InjectMocks
     private VehiculoService vehiculoService;
 
@@ -53,6 +69,7 @@ class VehiculoServiceTest {
     void registrarGuardaElVehiculoConEstadoPorDefecto() {
         when(vehiculoRepository.existsByPlacaIgnoreCase("ABC-123")).thenReturn(false);
         when(vehiculoRepository.save(any(Vehiculo.class))).thenAnswer(i -> i.getArgument(0));
+        when(planMantenimientoRepository.findActivosParaTipoVehiculo("CAMIONETA")).thenReturn(List.of());
 
         Vehiculo resultado = vehiculoService.registrar(request(null, "ABC-123", null));
 
@@ -62,6 +79,25 @@ class VehiculoServiceTest {
         assertEquals("ACTIVO", captor.getValue().getEstado());
         assertNull(captor.getValue().getConductor());
         assertEquals("ABC-123", resultado.getPlaca());
+    }
+
+    @Test
+    void registrarAsignaProgramacionesDePlanesActivosPorTipo() {
+        PlanMantenimiento plan = new PlanMantenimiento("Cambio de aceite", "CAMIONETA", 5000, 180, 500, true);
+        when(vehiculoRepository.existsByPlacaIgnoreCase("ABC-123")).thenReturn(false);
+        when(vehiculoRepository.save(any(Vehiculo.class))).thenAnswer(i -> i.getArgument(0));
+        when(planMantenimientoRepository.findActivosParaTipoVehiculo("CAMIONETA")).thenReturn(List.of(plan));
+
+        vehiculoService.registrar(request(null, "ABC-123", "ACTIVO"));
+
+        ArgumentCaptor<ProgramacionMantenimiento> captor = ArgumentCaptor.forClass(ProgramacionMantenimiento.class);
+        verify(programacionMantenimientoRepository).save(captor.capture());
+        ProgramacionMantenimiento programacion = captor.getValue();
+        assertEquals(plan, programacion.getPlan());
+        assertEquals(15000, programacion.getUltimoKm());
+        assertEquals(20000, programacion.getProximoKm());
+        assertNotNull(programacion.getProximaFecha());
+        assertEquals("PENDIENTE", programacion.getEstado());
     }
 
     @Test
@@ -135,5 +171,76 @@ class VehiculoServiceTest {
                 () -> vehiculoService.registrarKilometraje(99L, new LecturaKilometrajeRequest(1L, 100)));
 
         verify(lecturaKilometrajeRepository, never()).save(any(LecturaKilometraje.class));
+    }
+
+    @Test
+    void asignarRutaPermiteVehiculoActivo() {
+        Vehiculo vehiculo = new Vehiculo(null, "ABC-123", "Toyota", "Hilux", 2020,
+                "CAMIONETA", 15000, "ACTIVO");
+        Rol rol = new Rol("Conductor", "Conductores");
+        Usuario conductor = new Usuario(rol, "Carlos", "Rojas", "carlos@flotasegura.pe",
+                "hash", "Q1", true, LocalDateTime.now());
+        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo));
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(conductor));
+        when(vehiculoRepository.save(any(Vehiculo.class))).thenAnswer(i -> i.getArgument(0));
+
+        Vehiculo resultado = vehiculoService.asignarRuta(1L, 5L);
+
+        assertEquals(conductor, resultado.getConductor());
+        verify(vehiculoRepository).save(vehiculo);
+    }
+
+    @Test
+    void asignarRutaRechazaVehiculoBloqueado() {
+        Vehiculo vehiculo = new Vehiculo(null, "ABC-123", "Toyota", "Hilux", 2020,
+                "CAMIONETA", 26000, "BLOQUEADO");
+        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo));
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> vehiculoService.asignarRuta(1L, 5L));
+
+        assertEquals("El vehículo ABC-123 está bloqueado por mantenimiento vencido y no puede operar en ruta.",
+                ex.getMessage());
+        verify(vehiculoRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarSalidaPermiteVehiculoActivoYRechazaBloqueadoOEnTaller() {
+        Vehiculo activo = new Vehiculo(null, "ABC-123", "Toyota", "Hilux", 2020,
+                "CAMIONETA", 15000, "ACTIVO");
+        Vehiculo bloqueado = new Vehiculo(null, "XYZ-999", "Toyota", "Hilux", 2020,
+                "CAMIONETA", 26000, "BLOQUEADO");
+        Vehiculo enTaller = new Vehiculo(null, "TLL-111", "Toyota", "Hilux", 2020,
+                "CAMIONETA", 21000, "EN_TALLER");
+        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(activo));
+        when(vehiculoRepository.findById(2L)).thenReturn(Optional.of(bloqueado));
+        when(vehiculoRepository.findById(3L)).thenReturn(Optional.of(enTaller));
+
+        assertEquals("ABC-123", vehiculoService.registrarSalida(1L).getPlaca());
+
+        ReglaNegocioException exBloqueado = assertThrows(ReglaNegocioException.class,
+                () -> vehiculoService.registrarSalida(2L));
+        assertEquals("El vehículo XYZ-999 está bloqueado por mantenimiento vencido y no puede operar en ruta.",
+                exBloqueado.getMessage());
+
+        ReglaNegocioException exTaller = assertThrows(ReglaNegocioException.class,
+                () -> vehiculoService.registrarSalida(3L));
+        assertEquals("El vehículo TLL-111 no está disponible para operar en ruta (estado: EN_TALLER).",
+                exTaller.getMessage());
+    }
+
+    @Test
+    void actualizarRechazaAsignarConductorAVehiculoBloqueado() {
+        Vehiculo vehiculo = new Vehiculo(null, "ABC-123", "Toyota", "Hilux", 2020,
+                "CAMIONETA", 26000, "BLOQUEADO");
+        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo));
+        when(vehiculoRepository.existsByPlacaIgnoreCaseAndIdNot("ABC-123", 1L)).thenReturn(false);
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> vehiculoService.actualizar(1L, request(5L, "ABC-123", "BLOQUEADO")));
+
+        assertEquals("El vehículo ABC-123 está bloqueado por mantenimiento vencido y no puede asignarse a ruta.",
+                ex.getMessage());
+        verify(vehiculoRepository, never()).save(any());
     }
 }

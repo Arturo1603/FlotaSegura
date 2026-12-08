@@ -1,5 +1,6 @@
 package pe.flotasegura.vehiculo.controller;
 
+import pe.flotasegura.vehiculo.dto.AsignarRutaRequest;
 import pe.flotasegura.vehiculo.dto.LecturaKilometrajeRequest;
 import pe.flotasegura.vehiculo.dto.LecturaKilometrajeResponse;
 import pe.flotasegura.vehiculo.dto.VehiculoRequest;
@@ -16,6 +17,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -98,6 +100,40 @@ public class VehiculoController {
             @Valid @RequestBody VehiculoRequest request) {
         Vehiculo vehiculo = vehiculoService.actualizar(id, request);
         return VehiculoResponse.from(vehiculo);
+    }
+
+    @Operation(
+            summary = "Asignar vehículo a ruta",
+            description = "Asigna un conductor al vehículo para operar en ruta; se rechaza si el vehículo está bloqueado por mantenimiento vencido."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Vehículo asignado a ruta correctamente."),
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos."),
+            @ApiResponse(responseCode = "404", description = "El vehículo o el conductor no existen."),
+            @ApiResponse(responseCode = "422", description = "Vehículo bloqueado por mantenimiento vencido o no disponible.")
+    })
+    @PatchMapping("/{id}/asignar-ruta")
+    public VehiculoResponse asignarRuta(
+            @Parameter(description = "Identificador del vehículo.", example = "1")
+            @PathVariable Long id,
+            @Valid @RequestBody AsignarRutaRequest request) {
+        return VehiculoResponse.from(vehiculoService.asignarRuta(id, request.conductorId()));
+    }
+
+    @Operation(
+            summary = "Registrar salida de vehículo",
+            description = "Autoriza la salida operativa del vehículo; se rechaza si está bloqueado por mantenimiento vencido."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Salida registrada correctamente."),
+            @ApiResponse(responseCode = "404", description = "El vehículo no existe."),
+            @ApiResponse(responseCode = "422", description = "Vehículo bloqueado por mantenimiento vencido o no disponible.")
+    })
+    @PostMapping("/{id}/salida")
+    public VehiculoResponse registrarSalida(
+            @Parameter(description = "Identificador del vehículo.", example = "1")
+            @PathVariable Long id) {
+        return VehiculoResponse.from(vehiculoService.registrarSalida(id));
     }
 
     @Operation(

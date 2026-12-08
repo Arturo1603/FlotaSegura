@@ -6,6 +6,7 @@ import pe.flotasegura.falla.repository.ReporteFallaRepository;
 import pe.flotasegura.mantenimiento.model.PlanMantenimiento;
 import pe.flotasegura.mantenimiento.model.ProgramacionMantenimiento;
 import pe.flotasegura.mantenimiento.repository.ProgramacionMantenimientoRepository;
+import pe.flotasegura.mantenimiento.service.EstadoMantenimientoService;
 import pe.flotasegura.orden.dto.CambioEstadoRequest;
 import pe.flotasegura.orden.dto.ConsumoRepuestoRequest;
 import pe.flotasegura.orden.dto.OrdenTrabajoRequest;
@@ -74,6 +75,9 @@ class OrdenTrabajoServiceTest {
 
     @Mock
     private MovimientoInventarioRepository movimientoInventarioRepository;
+
+    @Mock
+    private EstadoMantenimientoService estadoMantenimientoService;
 
     @InjectMocks
     private OrdenTrabajoService ordenTrabajoService;
@@ -282,6 +286,33 @@ class OrdenTrabajoServiceTest {
         assertEquals("CERRADA", resultado.getEstado());
         assertNotNull(resultado.getFechaCierre());
         verify(historialEstadoOrdenRepository).save(any());
+        verify(estadoMantenimientoService).recalcularVehiculo(orden.getVehiculo());
+    }
+
+    @Test
+    void cambiarEstadoACerradaEnPreventivaReiniciaProgramacionYRestauraVehiculoActivo() {
+        Vehiculo vehiculo = vehiculo();
+        vehiculo.setEstado("EN_TALLER");
+        vehiculo.setKmActual(21000);
+        ProgramacionMantenimiento prog = programacion(vehiculo);
+        OrdenTrabajo orden = new OrdenTrabajo(vehiculo, prog, null, mecanico(), "OT-2026-0001",
+                "PREVENTIVA", "EN_PROCESO", 21000, BigDecimal.ZERO, BigDecimal.ZERO,
+                LocalDateTime.now(), null);
+        when(ordenTrabajoRepository.findById(1L)).thenReturn(Optional.of(orden));
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(mecanico()));
+        when(ordenTrabajoRepository.save(any(OrdenTrabajo.class))).thenAnswer(i -> i.getArgument(0));
+        when(historialEstadoOrdenRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        OrdenTrabajo resultado = ordenTrabajoService.cambiarEstado(
+                1L, new CambioEstadoRequest("CERRADA", 2L, "Preventivo completado"));
+
+        assertEquals("CERRADA", resultado.getEstado());
+        assertEquals("ACTIVO", vehiculo.getEstado());
+        assertEquals(21000, prog.getUltimoKm());
+        assertEquals(26000, prog.getProximoKm());
+        verify(programacionMantenimientoRepository).save(prog);
+        verify(vehiculoRepository).save(vehiculo);
+        verify(estadoMantenimientoService).recalcularVehiculo(vehiculo);
     }
 
     @Test
@@ -296,7 +327,9 @@ class OrdenTrabajoServiceTest {
                 1L, new CambioEstadoRequest("EN_PROCESO", 2L, null));
 
         assertEquals("EN_PROCESO", resultado.getEstado());
+        assertEquals("EN_TALLER", resultado.getVehiculo().getEstado());
         assertNull(resultado.getFechaCierre());
+        verify(vehiculoRepository).save(resultado.getVehiculo());
     }
 
     @Test

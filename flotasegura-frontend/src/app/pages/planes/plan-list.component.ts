@@ -72,6 +72,8 @@ import { km } from '../../core/format';
 
       @if (cargando()) {
         <p class="texto-secundario">Cargando planes…</p>
+      } @else if (errorLista()) {
+        <div class="alert-error">{{ errorLista() }}</div>
       } @else if (planes().length === 0) {
         <div class="empty-state">
           <span class="material-symbols-outlined">build</span>
@@ -87,6 +89,7 @@ import { km } from '../../core/format';
                 <th>Intervalo</th>
                 <th>Tolerancia</th>
                 <th>Estado</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -107,6 +110,15 @@ import { km } from '../../core/format';
                     } @else {
                       <span class="badge badge-gray">Inactivo</span>
                     }
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      (click)="alternarEstado(plan)"
+                    >
+                      {{ plan.activo ? 'Desactivar' : 'Activar' }}
+                    </button>
                   </td>
                 </tr>
               }
@@ -182,6 +194,11 @@ import { km } from '../../core/format';
       .tabla-scroll {
         overflow-x: auto;
       }
+
+      .btn-sm {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
     `,
   ],
 })
@@ -193,17 +210,18 @@ export class PlanListComponent {
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly mostrarFormulario = signal(false);
+  readonly errorLista = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly exito = signal<string | null>(null);
 
   readonly km = km;
 
   readonly formulario = this.fb.nonNullable.group({
-    nombre: ['', [Validators.required]],
-    tipoVehiculo: [''],
-    intervaloKm: [null as number | null],
-    intervaloDias: [null as number | null],
-    toleranciaKm: [null as number | null],
+    nombre: ['', [Validators.required, Validators.maxLength(80)]],
+    tipoVehiculo: ['', [Validators.maxLength(20)]],
+    intervaloKm: [null as number | null, [Validators.min(0)]],
+    intervaloDias: [null as number | null, [Validators.min(0)]],
+    toleranciaKm: [null as number | null, [Validators.min(0)]],
     activo: [true],
   });
 
@@ -213,14 +231,15 @@ export class PlanListComponent {
 
   cargarPlanes(): void {
     this.cargando.set(true);
+    this.errorLista.set(null);
     this.api.getPlanes().subscribe({
       next: (planes) => {
         this.planes.set(planes);
         this.cargando.set(false);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error('Error al cargar planes', err);
-        this.error.set('No se pudieron cargar los planes.');
+        this.errorLista.set(this.extraerMensaje(err, 'No se pudieron cargar los planes.'));
         this.cargando.set(false);
       },
     });
@@ -239,12 +258,24 @@ export class PlanListComponent {
     }
 
     const valores = this.formulario.getRawValue();
+    const intervaloKm = this.numero(valores.intervaloKm);
+    const intervaloDias = this.numero(valores.intervaloDias);
+
+    if ((intervaloKm !== null && intervaloKm <= 0) || (intervaloDias !== null && intervaloDias <= 0)) {
+      this.error.set('Los intervalos de kilómetros y días deben ser mayores a cero.');
+      return;
+    }
+    if (intervaloKm === null && intervaloDias === null) {
+      this.error.set('Debe especificar al menos un intervalo mayor a cero (kilómetros o días).');
+      return;
+    }
+
     const body: PlanMantenimientoRequest = {
       nombre: valores.nombre.trim(),
       tipoVehiculo: valores.tipoVehiculo.trim() || null,
-      intervaloKm: this.numero(valores.intervaloKm),
-      intervaloDias: this.numero(valores.intervaloDias),
-      toleranciaKm: this.numero(valores.toleranciaKm),
+      intervaloKm,
+      intervaloDias,
+      toleranciaKm: this.numero(valores.toleranciaKm) ?? 0,
       activo: valores.activo,
     };
 
@@ -261,17 +292,40 @@ export class PlanListComponent {
       },
       error: (err: unknown) => {
         this.guardando.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 400) {
-          this.error.set('Datos inválidos. Revisa los intervalos del plan.');
-        } else {
-          this.error.set('No se pudo crear el plan. Inténtalo de nuevo.');
-        }
+        const fallback =
+          err instanceof HttpErrorResponse && err.status === 400
+            ? 'Datos inválidos. Revisa los intervalos del plan.'
+            : 'No se pudo crear el plan. Inténtalo de nuevo.';
+        this.error.set(this.extraerMensaje(err, fallback));
         console.error('Error al crear plan', err);
+      },
+    });
+  }
+
+  alternarEstado(plan: PlanMantenimiento): void {
+    this.errorLista.set(null);
+    this.api.cambiarEstadoPlan(plan.id, !plan.activo).subscribe({
+      next: () => {
+        this.cargarPlanes();
+      },
+      error: (err: unknown) => {
+        console.error('Error al cambiar estado del plan', err);
+        this.errorLista.set(this.extraerMensaje(err, 'No se pudo actualizar el estado del plan.'));
       },
     });
   }
 
   private numero(valor: number | null): number | null {
     return valor === null || Number.isNaN(valor) ? null : Number(valor);
+  }
+
+  private extraerMensaje(err: unknown, fallback: string): string {
+    if (err instanceof HttpErrorResponse && err.error && typeof err.error === 'object' && 'mensaje' in err.error) {
+      const mensaje = (err.error as { mensaje?: unknown }).mensaje;
+      if (typeof mensaje === 'string' && mensaje.trim().length > 0) {
+        return mensaje;
+      }
+    }
+    return fallback;
   }
 }

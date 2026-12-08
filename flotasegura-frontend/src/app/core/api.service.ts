@@ -104,6 +104,14 @@ export class ApiService {
     return this.get<Vehiculo[]>('/vehiculos');
   }
 
+  asignarRutaVehiculo(id: number, conductorId: number): Observable<Vehiculo> {
+    return this.patch<Vehiculo>(`/vehiculos/${id}/asignar-ruta`, { conductorId });
+  }
+
+  registrarSalidaVehiculo(id: number): Observable<Vehiculo> {
+    return this.post<Vehiculo>(`/vehiculos/${id}/salida`, {});
+  }
+
   getFallasConductor(conductorId: string): Observable<ReporteFalla[]> {
     return this.get<ReporteFalla[]>('/fallas', { conductorId });
   }
@@ -145,6 +153,14 @@ export class ApiService {
 
   createPlan(body: PlanMantenimientoRequest): Observable<PlanMantenimiento> {
     return this.post<PlanMantenimiento>('/planes', body);
+  }
+
+  updatePlan(id: number, body: PlanMantenimientoRequest): Observable<PlanMantenimiento> {
+    return this.put<PlanMantenimiento>(`/planes/${id}`, body);
+  }
+
+  cambiarEstadoPlan(id: number, activo: boolean): Observable<PlanMantenimiento> {
+    return this.patch<PlanMantenimiento>(`/planes/${id}/estado?activo=${activo}`, {});
   }
 
   getProgramaciones(): Observable<ProgramacionMantenimiento[]> {

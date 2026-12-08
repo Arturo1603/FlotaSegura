@@ -10,4 +10,6 @@ public interface AlertaRepository extends JpaRepository<Alerta, Long> {
     List<Alerta> findByAtendida(Boolean atendida);
 
     long countByAtendidaFalse();
+
+    boolean existsByVehiculoIdAndTipoAndAtendidaFalse(Long vehiculoId, String tipo);
 }

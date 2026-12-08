@@ -13,16 +13,19 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+// TODO(HU08/Seguridad): Restringir /api/v1/planes/** a Administrador y Jefe de Flota en SecurityConfig cuando se habilite Spring Security.
 @Tag(name = "Planes de mantenimiento", description = "Operaciones sobre los planes de mantenimiento preventivo.")
 @RestController
 @RequestMapping("/api/v1/planes")
@@ -40,7 +43,8 @@ public class PlanMantenimientoController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Plan creado correctamente."),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos.")
+            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos."),
+            @ApiResponse(responseCode = "422", description = "Regla de negocio incumplida.")
     })
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -83,7 +87,8 @@ public class PlanMantenimientoController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Plan actualizado correctamente."),
             @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos."),
-            @ApiResponse(responseCode = "404", description = "El plan no existe.")
+            @ApiResponse(responseCode = "404", description = "El plan no existe."),
+            @ApiResponse(responseCode = "422", description = "Regla de negocio incumplida.")
     })
     @PutMapping("/{id}")
     public PlanMantenimientoResponse actualizar(
@@ -92,6 +97,23 @@ public class PlanMantenimientoController {
             @Valid @RequestBody PlanMantenimientoRequest request) {
         PlanMantenimiento plan = planMantenimientoService.actualizar(id, request);
         return PlanMantenimientoResponse.from(plan);
+    }
+
+    @Operation(
+            summary = "Activar o desactivar un plan de mantenimiento",
+            description = "Cambia el estado activo de un plan de mantenimiento existente."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estado del plan actualizado."),
+            @ApiResponse(responseCode = "404", description = "El plan no existe.")
+    })
+    @PatchMapping("/{id}/estado")
+    public PlanMantenimientoResponse cambiarEstado(
+            @Parameter(description = "Identificador del plan.", example = "1")
+            @PathVariable Long id,
+            @Parameter(description = "Nuevo estado activo.", example = "false")
+            @RequestParam boolean activo) {
+        return PlanMantenimientoResponse.from(planMantenimientoService.cambiarEstado(id, activo));
     }
 
     @Operation(
