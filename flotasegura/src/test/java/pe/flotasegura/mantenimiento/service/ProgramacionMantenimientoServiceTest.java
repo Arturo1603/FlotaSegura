@@ -11,11 +11,13 @@ import pe.flotasegura.vehiculo.repository.VehiculoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +30,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ProgramacionMantenimientoServiceTest {
 
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(Instant.parse("2024-02-01T10:00:00Z"), ZoneOffset.UTC);
+
     @Mock
     private ProgramacionMantenimientoRepository programacionMantenimientoRepository;
 
@@ -37,7 +42,9 @@ class ProgramacionMantenimientoServiceTest {
     @Mock
     private PlanMantenimientoRepository planMantenimientoRepository;
 
-    @InjectMocks
+    @Mock
+    private EstadoMantenimientoService estadoMantenimientoService;
+
     private ProgramacionMantenimientoService programacionMantenimientoService;
 
     private Vehiculo vehiculo;
@@ -45,6 +52,13 @@ class ProgramacionMantenimientoServiceTest {
 
     @BeforeEach
     void setUp() {
+        programacionMantenimientoService = new ProgramacionMantenimientoService(
+                programacionMantenimientoRepository,
+                vehiculoRepository,
+                planMantenimientoRepository,
+                estadoMantenimientoService,
+                FIXED_CLOCK
+        );
         vehiculo = new Vehiculo(null, "ABC-123", "Toyota", "Hilux", 2020,
                 "CAMIONETA", 15000, "ACTIVO");
         plan = new PlanMantenimiento("Cambio de aceite", "CAMIONETA", 5000, 180, 500, true);
@@ -58,8 +72,9 @@ class ProgramacionMantenimientoServiceTest {
     }
 
     @Test
-    void registrarCalculaProximoKmYProximaFechaYEstadoPorDefecto() {
+    void registrarCalculaProximoKmYProximaFechaYClasificaEstado() {
         LocalDate ultima = LocalDate.of(2024, 1, 1);
+        vehiculo.setKmActual(12000);
         when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo));
         when(planMantenimientoRepository.findById(1L)).thenReturn(Optional.of(plan));
         when(programacionMantenimientoRepository.save(any(ProgramacionMantenimiento.class)))
@@ -71,10 +86,12 @@ class ProgramacionMantenimientoServiceTest {
         assertEquals(15000, resultado.getProximoKm());
         assertEquals(ultima.plusDays(180), resultado.getProximaFecha());
         assertEquals("PENDIENTE", resultado.getEstado());
+        verify(estadoMantenimientoService).recalcularVehiculo(vehiculo);
     }
 
     @Test
-    void registrarRespetaLosValoresIndicados() {
+    void registrarIgnoraEstadoArbitrarioYCalculaSegunReglas() {
+        vehiculo.setKmActual(17500);
         when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo));
         when(planMantenimientoRepository.findById(1L)).thenReturn(Optional.of(plan));
         when(programacionMantenimientoRepository.save(any(ProgramacionMantenimiento.class)))
@@ -82,11 +99,12 @@ class ProgramacionMantenimientoServiceTest {
 
         ProgramacionMantenimiento resultado = programacionMantenimientoService.registrar(
                 request(10000, LocalDate.of(2024, 1, 1), 18000,
-                        LocalDate.of(2024, 8, 1), "PROGRAMADO"));
+                        LocalDate.of(2024, 8, 1), "CUALQUIER_COSA"));
 
         assertEquals(18000, resultado.getProximoKm());
         assertEquals(LocalDate.of(2024, 8, 1), resultado.getProximaFecha());
-        assertEquals("PROGRAMADO", resultado.getEstado());
+        assertEquals("PROXIMO", resultado.getEstado());
+        verify(estadoMantenimientoService).recalcularVehiculo(vehiculo);
     }
 
     @Test
@@ -121,7 +139,7 @@ class ProgramacionMantenimientoServiceTest {
     }
 
     @Test
-    void actualizarRecalcularLosProximosValoresCuandoSonNulos() {
+    void actualizarRecalculaLosProximosValoresYDisparaRecalculo() {
         LocalDate ultima = LocalDate.of(2024, 3, 1);
         ProgramacionMantenimiento existente = new ProgramacionMantenimiento(
                 vehiculo, plan, 20000, LocalDate.of(2023, 1, 1), 25000,
@@ -137,5 +155,6 @@ class ProgramacionMantenimientoServiceTest {
 
         assertEquals(35000, resultado.getProximoKm());
         assertEquals(ultima.plusDays(180), resultado.getProximaFecha());
+        verify(estadoMantenimientoService).recalcularVehiculo(vehiculo);
     }
 }

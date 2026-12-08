@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from '../../core/api.service';
@@ -78,15 +78,6 @@ import { date, km } from '../../core/format';
             <input class="input" id="proximaFecha" type="date" formControlName="proximaFecha" />
           </div>
 
-          <div class="campo">
-            <label class="label" for="estado">Estado</label>
-            <select class="input" id="estado" formControlName="estado">
-              <option value="PENDIENTE">PENDIENTE</option>
-              <option value="EN_PROCESO">EN_PROCESO</option>
-              <option value="COMPLETADA">COMPLETADA</option>
-            </select>
-          </div>
-
           <div class="acciones">
             <button type="submit" class="btn btn-primary" [disabled]="guardando()">
               {{ guardando() ? 'Guardando…' : 'Crear programación' }}
@@ -97,6 +88,8 @@ import { date, km } from '../../core/format';
 
       @if (cargando()) {
         <p class="texto-secundario">Cargando programaciones…</p>
+      } @else if (errorLista()) {
+        <div class="alert-error">{{ errorLista() }}</div>
       } @else if (programaciones().length === 0) {
         <div class="empty-state">
           <span class="material-symbols-outlined">event_note</span>
@@ -117,20 +110,25 @@ import { date, km } from '../../core/format';
             <tbody>
               @for (programacion of programaciones(); track programacion.id) {
                 <tr>
-                  <td>{{ programacion.vehiculoPlaca }}</td>
+                  <td>
+                    {{ programacion.vehiculoPlaca }}
+                    @if (vehiculosBloqueadosIds().has(programacion.vehiculoId)) {
+                      <span class="badge badge-red" style="margin-left: 6px;">Vehículo bloqueado</span>
+                    }
+                  </td>
                   <td>{{ programacion.planNombre }}</td>
                   <td>{{ programacion.proximoKm !== null ? km(programacion.proximoKm) : '—' }}</td>
                   <td>{{ date(programacion.proximaFecha) }}</td>
                   <td>
                     @switch (programacion.estado) {
                       @case ('PENDIENTE') {
-                        <span class="badge badge-amber">Pendiente</span>
+                        <span class="badge badge-green">Al día</span>
                       }
-                      @case ('EN_PROCESO') {
-                        <span class="badge badge-blue">En proceso</span>
+                      @case ('PROXIMO') {
+                        <span class="badge badge-amber">Próximo</span>
                       }
-                      @case ('COMPLETADA') {
-                        <span class="badge badge-green">Completada</span>
+                      @case ('VENCIDO') {
+                        <span class="badge badge-red">Vencido</span>
                       }
                       @default {
                         <span class="badge badge-gray">{{ programacion.estado }}</span>
@@ -202,9 +200,13 @@ export class ProgramacionListComponent {
   readonly programaciones = signal<ProgramacionMantenimiento[]>([]);
   readonly vehiculos = signal<Vehiculo[]>([]);
   readonly planes = signal<PlanMantenimiento[]>([]);
+  readonly vehiculosBloqueadosIds = computed(
+    () => new Set(this.vehiculos().filter((v) => v.estado === 'BLOQUEADO').map((v) => v.id)),
+  );
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly mostrarFormulario = signal(false);
+  readonly errorLista = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly exito = signal<string | null>(null);
 
@@ -235,14 +237,15 @@ export class ProgramacionListComponent {
 
   cargarProgramaciones(): void {
     this.cargando.set(true);
+    this.errorLista.set(null);
     this.api.getProgramaciones().subscribe({
       next: (programaciones) => {
         this.programaciones.set(programaciones);
         this.cargando.set(false);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error('Error al cargar programaciones', err);
-        this.error.set('No se pudieron cargar las programaciones.');
+        this.errorLista.set(this.extraerMensaje(err, 'No se pudieron cargar las programaciones.'));
         this.cargando.set(false);
       },
     });
@@ -284,11 +287,11 @@ export class ProgramacionListComponent {
       },
       error: (err: unknown) => {
         this.guardando.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 400) {
-          this.error.set('Datos inválidos. Revisa el vehículo, el plan y las fechas.');
-        } else {
-          this.error.set('No se pudo crear la programación. Inténtalo de nuevo.');
-        }
+        const fallback =
+          err instanceof HttpErrorResponse && err.status === 400
+            ? 'Datos inválidos. Revisa el vehículo, el plan y las fechas.'
+            : 'No se pudo crear la programación. Inténtalo de nuevo.';
+        this.error.set(this.extraerMensaje(err, fallback));
         console.error('Error al crear programación', err);
       },
     });
@@ -296,5 +299,15 @@ export class ProgramacionListComponent {
 
   private numero(valor: number | null): number | null {
     return valor === null || Number.isNaN(valor) ? null : Number(valor);
+  }
+
+  private extraerMensaje(err: unknown, fallback: string): string {
+    if (err instanceof HttpErrorResponse && err.error && typeof err.error === 'object' && 'mensaje' in err.error) {
+      const mensaje = (err.error as { mensaje?: unknown }).mensaje;
+      if (typeof mensaje === 'string' && mensaje.trim().length > 0) {
+        return mensaje;
+      }
+    }
+    return fallback;
   }
 }
