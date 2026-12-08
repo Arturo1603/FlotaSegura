@@ -6,6 +6,8 @@ import pe.flotasegura.falla.model.ReporteFalla;
 import pe.flotasegura.falla.repository.ReporteFallaRepository;
 import pe.flotasegura.mantenimiento.model.ProgramacionMantenimiento;
 import pe.flotasegura.mantenimiento.repository.ProgramacionMantenimientoRepository;
+import pe.flotasegura.mantenimiento.service.EstadoMantenimientoService;
+import pe.flotasegura.mantenimiento.service.ReglasMantenimiento;
 import pe.flotasegura.orden.dto.CambioEstadoRequest;
 import pe.flotasegura.orden.dto.ConsumoRepuestoRequest;
 import pe.flotasegura.orden.dto.OrdenTrabajoRequest;
@@ -45,6 +47,7 @@ public class OrdenTrabajoService {
     private final ReporteFallaRepository reporteFallaRepository;
     private final RepuestoRepository repuestoRepository;
     private final MovimientoInventarioRepository movimientoInventarioRepository;
+    private final EstadoMantenimientoService estadoMantenimientoService;
 
     public OrdenTrabajoService(OrdenTrabajoRepository ordenTrabajoRepository,
                                HistorialEstadoOrdenRepository historialEstadoOrdenRepository,
@@ -54,7 +57,8 @@ public class OrdenTrabajoService {
                                ProgramacionMantenimientoRepository programacionMantenimientoRepository,
                                ReporteFallaRepository reporteFallaRepository,
                                RepuestoRepository repuestoRepository,
-                               MovimientoInventarioRepository movimientoInventarioRepository) {
+                               MovimientoInventarioRepository movimientoInventarioRepository,
+                               EstadoMantenimientoService estadoMantenimientoService) {
         this.ordenTrabajoRepository = ordenTrabajoRepository;
         this.historialEstadoOrdenRepository = historialEstadoOrdenRepository;
         this.detalleOrdenRepuestoRepository = detalleOrdenRepuestoRepository;
@@ -64,6 +68,7 @@ public class OrdenTrabajoService {
         this.reporteFallaRepository = reporteFallaRepository;
         this.repuestoRepository = repuestoRepository;
         this.movimientoInventarioRepository = movimientoInventarioRepository;
+        this.estadoMantenimientoService = estadoMantenimientoService;
     }
 
     @Transactional
@@ -165,11 +170,38 @@ public class OrdenTrabajoService {
                 ahora
         );
         orden.setEstado(request.estado());
-        if ("CERRADA".equalsIgnoreCase(request.estado())) {
+        Vehiculo vehiculo = orden.getVehiculo();
+        if ("EN_PROCESO".equalsIgnoreCase(request.estado())) {
+            vehiculo.setEstado(ReglasMantenimiento.VEHICULO_EN_TALLER);
+            vehiculoRepository.save(vehiculo);
+        } else if ("CERRADA".equalsIgnoreCase(request.estado())) {
             orden.setFechaCierre(ahora);
+            if ("PREVENTIVA".equalsIgnoreCase(orden.getTipo()) && orden.getProgramacion() != null) {
+                ProgramacionMantenimiento programacion = orden.getProgramacion();
+                Integer kmBase = orden.getKmIngreso() != null
+                        ? orden.getKmIngreso()
+                        : vehiculo.getKmActual();
+                LocalDate hoy = ahora.toLocalDate();
+                programacion.setUltimoKm(kmBase);
+                programacion.setUltimaFecha(hoy);
+                if (programacion.getPlan() != null) {
+                    programacion.setProximoKm(ReglasMantenimiento.calcularProximoKm(
+                            kmBase, programacion.getPlan().getIntervaloKm()));
+                    programacion.setProximaFecha(ReglasMantenimiento.calcularProximaFecha(
+                            hoy, programacion.getPlan().getIntervaloDias()));
+                }
+                programacionMantenimientoRepository.save(programacion);
+            }
+            if (ReglasMantenimiento.VEHICULO_EN_TALLER.equals(vehiculo.getEstado())) {
+                vehiculo.setEstado(ReglasMantenimiento.VEHICULO_ACTIVO);
+                vehiculoRepository.save(vehiculo);
+            }
         }
         ordenTrabajoRepository.save(orden);
         historialEstadoOrdenRepository.save(historial);
+        if ("CERRADA".equalsIgnoreCase(request.estado())) {
+            estadoMantenimientoService.recalcularVehiculo(vehiculo);
+        }
         return orden;
     }
 
