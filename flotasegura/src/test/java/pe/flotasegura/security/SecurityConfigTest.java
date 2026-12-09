@@ -3,14 +3,64 @@ package pe.flotasegura.security;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import jakarta.servlet.Filter;
+import pe.flotasegura.vehiculo.controller.VehiculoController;
+import pe.flotasegura.vehiculo.service.VehiculoService;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class SecurityConfigTest {
+    @Configuration(proxyBeanMethods = false)
+    @EnableWebMvc
+    static class ConfiguracionPrueba {
+
+        @Bean
+        JwtService jwtService() {
+            return new JwtService(
+                    "clave-exclusiva-para-pruebas-unitarias",
+                    3600,
+                    Clock.fixed(
+                            Instant.parse("2026-01-01T00:00:00Z"),
+                            ZoneOffset.UTC
+                    )
+            );
+        }
+
+        @Bean
+        JwtAuthenticationFilter jwtAuthenticationFilter(
+                JwtService jwtService) {
+            return new JwtAuthenticationFilter(jwtService);
+        }
+
+        @Bean
+        VehiculoService vehiculoService() {
+            return mock(VehiculoService.class);
+        }
+
+        @Bean
+        VehiculoController vehiculoController(
+                VehiculoService vehiculoService) {
+            return new VehiculoController(vehiculoService);
+        }
+    }
 
     @Test
     void elCodificadorUsaBCryptYNoGuardaTextoPlano() {
@@ -46,5 +96,59 @@ class SecurityConfigTest {
 
         assertTrue(config.getAllowedOrigins().contains("http://localhost:4200"));
         assertTrue(config.getAllowedMethods().contains("PATCH"));
+    }
+
+    @Test
+    void protegeLasOperacionesDeGestionDeVehiculos() throws Exception {
+        try (var contexto = new AnnotationConfigWebApplicationContext()) {
+            contexto.setServletContext(new MockServletContext());
+
+            contexto.register(
+                    SecurityConfig.class,
+                    ConfiguracionPrueba.class
+            );
+
+            contexto.refresh();
+
+            MockMvc mvc = MockMvcBuilders.webAppContextSetup(contexto)
+                    .addFilters(contexto.getBean(
+                            "springSecurityFilterChain",
+                            Filter.class))
+                    .build();
+
+            JwtService jwtService = contexto.getBean(JwtService.class);
+
+            String tokenConductor = jwtService.generarToken(
+                    5L, "conductor@prueba.pe", "Conductor");
+
+            String tokenJefe = jwtService.generarToken(
+                    2L, "jefe@prueba.pe", "Jefe de Flota");
+
+            String tokenAdministrador = jwtService.generarToken(
+                    1L, "admin@prueba.pe", "Administrador");
+
+            mvc.perform(get("/api/v1/vehiculos/conductores"))
+                    .andExpect(status().isUnauthorized());
+
+            mvc.perform(get("/api/v1/vehiculos/conductores")
+                            .header("Authorization",
+                                    "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(post("/api/v1/vehiculos")
+                            .header("Authorization",
+                                    "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/vehiculos/conductores")
+                            .header("Authorization",
+                                    "Bearer " + tokenJefe))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/vehiculos/conductores")
+                            .header("Authorization",
+                                    "Bearer " + tokenAdministrador))
+                    .andExpect(status().isOk());
+        }
     }
 }

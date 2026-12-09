@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Alerta, Vehiculo } from '../core/models';
 import { VehiculoListComponent } from './vehiculo-list.component';
+import { ApiService } from '../core/api.service';
 
 describe('VehiculoListComponent', () => {
   let fixture: ComponentFixture<VehiculoListComponent>;
@@ -156,5 +157,83 @@ describe('VehiculoListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'El vehículo V1A-723 está bloqueado por mantenimiento vencido.',
     );
+  });
+
+  it('calcula los indicadores de la flota', () => {
+    httpMock.expectOne('/api/v1/vehiculos').flush(vehiculosMock);
+    httpMock.expectOne('/api/v1/alertas?atendida=false').flush([]);
+
+    fixture.detectChanges();
+
+    expect(component.totalVehiculos()).toBe(3);
+    expect(component.totalActivos()).toBe(1);
+    expect(component.totalEnTaller()).toBe(1);
+    expect(component.vehiculosBloqueados().length).toBe(1);
+    expect(component.totalInactivos()).toBe(0);
+  });
+
+  it('filtra los vehículos por tipo y estado', () => {
+    httpMock.expectOne('/api/v1/vehiculos').flush(vehiculosMock);
+    httpMock.expectOne('/api/v1/alertas?atendida=false').flush([]);
+
+    fixture.detectChanges();
+
+    component.filtroTipo.set('CAMIONETA');
+    expect(component.vehiculosFiltrados().length).toBe(2);
+
+    component.filtroEstado.set('ACTIVO');
+    expect(component.vehiculosFiltrados().length).toBe(1);
+    expect(component.vehiculosFiltrados()[0].placa).toBe('V1A-723');
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
+
+    expect(component.totalVehiculos()).toBe(3);
+  });
+
+  it('muestra un mensaje cuando los filtros no tienen coincidencias', () => {
+    httpMock.expectOne('/api/v1/vehiculos').flush(vehiculosMock);
+    httpMock.expectOne('/api/v1/alertas?atendida=false').flush([]);
+
+    component.filtroTipo.set('CAMION');
+    component.filtroEstado.set('ACTIVO');
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'No se encontraron vehículos con los filtros seleccionados.',
+    );
+  });
+
+  it('restablece el listado al limpiar los filtros', () => {
+    httpMock.expectOne('/api/v1/vehiculos').flush(vehiculosMock);
+    httpMock.expectOne('/api/v1/alertas?atendida=false').flush([]);
+
+    component.filtroTipo.set('CAMION');
+    component.filtroEstado.set('BLOQUEADO');
+
+    component.limpiarFiltros();
+
+    expect(component.filtroTipo()).toBe('');
+    expect(component.filtroEstado()).toBe('');
+    expect(component.vehiculosFiltrados().length).toBe(3);
+  });
+
+  it('permite consultar vehículos con filtros desde la API', () => {
+    httpMock.expectOne('/api/v1/vehiculos').flush([]);
+    httpMock.expectOne('/api/v1/alertas?atendida=false').flush([]);
+
+    const api = TestBed.inject(ApiService);
+
+    api.getVehiculosFiltrados('CAMIONETA', 'ACTIVO').subscribe((vehiculos) => {
+      expect(vehiculos.length).toBe(1);
+    });
+
+    const peticion = httpMock.expectOne('/api/v1/vehiculos?tipo=CAMIONETA&estado=ACTIVO');
+
+    expect(peticion.request.method).toBe('GET');
+
+    peticion.flush([vehiculosMock[0]]);
   });
 });

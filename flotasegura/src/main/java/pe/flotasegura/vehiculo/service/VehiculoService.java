@@ -106,6 +106,32 @@ public class VehiculoService {
     }
 
     @Transactional(readOnly = true)
+    public List<Vehiculo> listar(String tipo, String estado) {
+        boolean filtrarTipo = tipo != null && !tipo.isBlank();
+        boolean filtrarEstado = estado != null && !estado.isBlank();
+
+        if (filtrarTipo && filtrarEstado) {
+            return vehiculoRepository
+                    .findByTipoIgnoreCaseAndEstadoIgnoreCase(tipo, estado);
+        }
+
+        if (filtrarTipo) {
+            return vehiculoRepository.findByTipoIgnoreCase(tipo);
+        }
+
+        if (filtrarEstado) {
+            return vehiculoRepository.findByEstadoIgnoreCase(estado);
+        }
+
+        return listar();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Usuario> listarConductores() {
+        return usuarioRepository.findByRolNombreIgnoreCase("Conductor");
+    }
+
+    @Transactional(readOnly = true)
     public Vehiculo buscarPorId(Long id) {
         return vehiculoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
@@ -133,10 +159,6 @@ public class VehiculoService {
         vehiculo.setModelo(request.modelo());
         vehiculo.setAnio(request.anio());
         vehiculo.setTipo(request.tipo());
-        vehiculo.setKmActual(request.kmActual());
-        if (request.estado() != null && !request.estado().isBlank()) {
-            vehiculo.setEstado(request.estado());
-        }
         Vehiculo guardado = vehiculoRepository.save(vehiculo);
         estadoMantenimientoService.recalcularVehiculo(guardado);
         return guardado;

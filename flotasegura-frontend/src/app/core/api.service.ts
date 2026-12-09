@@ -26,6 +26,8 @@ import {
   Usuario,
   UsuarioRequest,
   Vehiculo,
+  Conductor,
+  VehiculoRequest,
 } from './models';
 
 type Parametros = Record<string, string | number | boolean>;
@@ -86,10 +88,7 @@ export class ApiService {
   }
 
   alertas(atendida?: boolean): Observable<Alerta[]> {
-    return this.get<Alerta[]>(
-      '/alertas',
-      atendida === undefined ? undefined : { atendida },
-    );
+    return this.get<Alerta[]>('/alertas', atendida === undefined ? undefined : { atendida });
   }
 
   ordenes(): Observable<OrdenTrabajo[]> {
@@ -104,7 +103,10 @@ export class ApiService {
     return this.put<Repuesto>(`/repuestos/${id}`, repuesto);
   }
 
-  createMovimiento(repuestoId: number, movimiento: MovimientoInventarioRequest): Observable<MovimientoInventario> {
+  createMovimiento(
+    repuestoId: number,
+    movimiento: MovimientoInventarioRequest,
+  ): Observable<MovimientoInventario> {
     return this.post<MovimientoInventario>(`/repuestos/${repuestoId}/movimientos`, movimiento);
   }
 
@@ -112,8 +114,34 @@ export class ApiService {
     return this.get<MovimientoInventario[]>(`/repuestos/${repuestoId}/movimientos`);
   }
 
-  getVehiculosFiltrados(): Observable<Vehiculo[]> {
-    return this.get<Vehiculo[]>('/vehiculos');
+  getVehiculosFiltrados(tipo?: string, estado?: string): Observable<Vehiculo[]> {
+    const params: Parametros = {};
+
+    if (tipo) {
+      params['tipo'] = tipo;
+    }
+
+    if (estado) {
+      params['estado'] = estado;
+    }
+
+    return this.get<Vehiculo[]>('/vehiculos', params);
+  }
+
+  getVehiculo(id: number): Observable<Vehiculo> {
+    return this.get<Vehiculo>(`/vehiculos/${id}`);
+  }
+
+  createVehiculo(body: VehiculoRequest): Observable<Vehiculo> {
+    return this.post<Vehiculo>('/vehiculos', body);
+  }
+
+  updateVehiculo(id: number, body: VehiculoRequest): Observable<Vehiculo> {
+    return this.put<Vehiculo>(`/vehiculos/${id}`, body);
+  }
+
+  getConductores(): Observable<Conductor[]> {
+    return this.get<Conductor[]>('/vehiculos/conductores');
   }
 
   asignarRutaVehiculo(id: number, conductorId: number): Observable<Vehiculo> {
@@ -186,10 +214,7 @@ export class ApiService {
   }
 
   getAlertas(atendida?: boolean): Observable<Alerta[]> {
-    return this.get<Alerta[]>(
-      '/alertas',
-      atendida === undefined ? undefined : { atendida },
-    );
+    return this.get<Alerta[]>('/alertas', atendida === undefined ? undefined : { atendida });
   }
 
   atenderAlerta(id: number): Observable<Alerta> {

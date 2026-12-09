@@ -17,4 +17,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByRolId(Long rolId);
 
     List<Usuario> findByRolId(Long rolId);
+
+    List<Usuario> findByRolNombreIgnoreCase(String nombre);
 }

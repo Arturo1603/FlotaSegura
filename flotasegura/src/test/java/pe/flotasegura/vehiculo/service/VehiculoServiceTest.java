@@ -321,4 +321,135 @@ class VehiculoServiceTest {
 
         assertTrue(request.isAnioValido());
     }
+
+    @Test
+    void listarSinFiltrosDevuelveTodosLosVehiculos() {
+        when(vehiculoRepository.findAll()).thenReturn(List.of());
+
+        assertEquals(List.of(), vehiculoService.listar(null, null));
+
+        verify(vehiculoRepository).findAll();
+    }
+
+    @Test
+    void listarPermiteFiltrarPorTipo() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "Camioneta", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findByTipoIgnoreCase("Camioneta"))
+                .thenReturn(List.of(vehiculo));
+
+        assertEquals(
+                List.of(vehiculo),
+                vehiculoService.listar("Camioneta", null)
+        );
+    }
+
+    @Test
+    void listarPermiteFiltrarPorEstado() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "Camioneta", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findByEstadoIgnoreCase("ACTIVO"))
+                .thenReturn(List.of(vehiculo));
+
+        assertEquals(
+                List.of(vehiculo),
+                vehiculoService.listar(null, "ACTIVO")
+        );
+    }
+
+    @Test
+    void listarPermiteCombinarTipoYEstado() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "Camioneta", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository
+                .findByTipoIgnoreCaseAndEstadoIgnoreCase(
+                        "Camioneta", "ACTIVO"))
+                .thenReturn(List.of(vehiculo));
+
+        assertEquals(
+                List.of(vehiculo),
+                vehiculoService.listar("Camioneta", "ACTIVO")
+        );
+    }
+
+    @Test
+    void listarConductoresConsultaSoloElRolConductor() {
+        when(usuarioRepository.findByRolNombreIgnoreCase("Conductor"))
+                .thenReturn(List.of());
+
+        assertEquals(
+                List.of(),
+                vehiculoService.listarConductores()
+        );
+
+        verify(usuarioRepository)
+                .findByRolNombreIgnoreCase("Conductor");
+    }
+
+    @Test
+    void actualizarConservaKilometrajeYEstado() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 20000, "EN_TALLER"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        when(vehiculoRepository
+                .existsByPlacaIgnoreCaseAndIdNot("ABC-123", 1L))
+                .thenReturn(false);
+
+        when(vehiculoRepository.save(any(Vehiculo.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        Vehiculo resultado = vehiculoService.actualizar(
+                1L,
+                request(null, "ABC-123", "ACTIVO")
+        );
+
+        assertEquals(20000, resultado.getKmActual());
+        assertEquals("EN_TALLER", resultado.getEstado());
+
+        verify(estadoMantenimientoService)
+                .recalcularVehiculo(resultado);
+    }
+
+    @Test
+    void actualizarRechazaPlacaDuplicada() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        when(vehiculoRepository
+                .existsByPlacaIgnoreCaseAndIdNot("XYZ-999", 1L))
+                .thenReturn(true);
+
+        ReglaNegocioException ex = assertThrows(
+                ReglaNegocioException.class,
+                () -> vehiculoService.actualizar(
+                        1L,
+                        request(null, "XYZ-999", null))
+        );
+
+        assertEquals(
+                "Ya existe un vehículo con la placa indicada.",
+                ex.getMessage()
+        );
+
+        verify(vehiculoRepository, never()).save(any());
+    }
 }

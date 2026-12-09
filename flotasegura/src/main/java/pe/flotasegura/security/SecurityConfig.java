@@ -31,6 +31,7 @@ import java.util.List;
 public class SecurityConfig {
 
     static final String ROL_ADMINISTRADOR = "Administrador";
+    static final String ROL_JEFE_FLOTA = "Jefe de Flota";
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
@@ -73,6 +74,14 @@ public class SecurityConfig {
                         .hasAuthority(ROL_ADMINISTRADOR)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/**", "/api/v1/roles/**")
                         .hasAuthority(ROL_ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/vehiculos/conductores")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vehiculos")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/vehiculos/*")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/vehiculos/*")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

@@ -29,6 +29,22 @@ export interface Vehiculo {
   conductorNombre: string | null;
 }
 
+export interface VehiculoRequest {
+  conductorId: number | null;
+  placa: string;
+  marca: string;
+  modelo: string;
+  anio: number | null;
+  tipo: string;
+  kmActual: number;
+  estado: string | null;
+}
+
+export interface Conductor {
+  id: number;
+  nombre: string;
+}
+
 export interface DocumentoVehicular {
   id: number;
   vehiculoId: number;

@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import pe.flotasegura.vehiculo.dto.ConductorResponse;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 
@@ -58,14 +60,37 @@ public class VehiculoController {
 
     @Operation(
             summary = "Listar vehículos",
-            description = "Devuelve todos los vehículos registrados."
+            description = "Devuelve los vehículos registrados y permite filtrar por tipo y estado."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Listado de vehículos.")
     })
     @GetMapping
-    public List<VehiculoResponse> listar() {
-        return vehiculoService.listar().stream().map(VehiculoResponse::from).toList();
+    public List<VehiculoResponse> listar(
+            @RequestParam(name = "tipo", required = false) String tipo,
+            @RequestParam(name = "estado", required = false) String estado) {
+
+        return vehiculoService.listar(tipo, estado)
+                .stream()
+                .map(VehiculoResponse::from)
+                .toList();
+    }
+
+    @Operation(
+            summary = "Listar conductores",
+            description = "Devuelve los conductores disponibles para asignar a un vehículo."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de conductores."),
+            @ApiResponse(responseCode = "401", description = "Usuario no autenticado."),
+            @ApiResponse(responseCode = "403", description = "Usuario sin permisos.")
+    })
+    @GetMapping("/conductores")
+    public List<ConductorResponse> listarConductores() {
+        return vehiculoService.listarConductores()
+                .stream()
+                .map(ConductorResponse::from)
+                .toList();
     }
 
     @Operation(
@@ -85,7 +110,7 @@ public class VehiculoController {
 
     @Operation(
             summary = "Actualizar un vehículo",
-            description = "Actualiza los datos de un vehículo existente."
+            description = "Actualiza los datos generales de un vehículo sin modificar directamente su kilometraje ni su estado."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Vehículo actualizado correctamente."),
