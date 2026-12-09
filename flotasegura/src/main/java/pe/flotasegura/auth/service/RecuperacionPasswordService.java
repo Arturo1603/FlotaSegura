@@ -103,6 +103,7 @@ public class RecuperacionPasswordService {
                 + enlace + "\n\nSi no solicitaste el cambio, ignora este correo.");
         try {
             sender.send(mensaje);
+            LOG.info("Correo de recuperación enviado a {}", destino);
         } catch (MailException ex) {
             LOG.warn("No se pudo enviar el correo de recuperación a {}: {}", destino, ex.getMessage());
         }

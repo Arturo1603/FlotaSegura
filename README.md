@@ -35,6 +35,8 @@ Variables de entorno opcionales:
 | Variable | Uso | Valor por defecto |
 |---|---|---|
 | `FLOTASEGURA_JWT_SECRET` | Clave para firmar los JWT | Clave de desarrollo (cámbiala en producción) |
+| `FLOTASEGURA_FRONTEND_URL` | Dirección del frontend que va en el enlace de recuperación | `http://localhost:4200` |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | Servidor SMTP para enviar correos (recuperación de contraseña y alertas) | Sin configurar: no se envían correos |
 
 ### 3. Frontend (puerto 4200)
 
@@ -43,6 +45,34 @@ cd flotasegura-frontend
 npm ci
 npm start
 ```
+
+### Probar el envío de correos (HU03 y HU07)
+
+Sin servidor SMTP el sistema no envía correos: el enlace de recuperación aparece en la consola del backend
+(`SMTP no configurado. Enlace de recuperación para …`). Para recibir correos reales con Gmail:
+
+1. En la cuenta de Gmail que enviará los correos, activa la **verificación en dos pasos**.
+2. Entra a https://myaccount.google.com/apppasswords, crea una contraseña de aplicación (por ejemplo, "FlotaSegura")
+   y copia los 16 caracteres. No uses tu contraseña normal de Gmail.
+3. Antes de levantar el backend, define las variables de entorno.
+   - Git Bash:
+     ```bash
+     export SPRING_MAIL_HOST=smtp.gmail.com
+     export SPRING_MAIL_PORT=587
+     export SPRING_MAIL_USERNAME=tu.cuenta@gmail.com
+     export SPRING_MAIL_PASSWORD=abcdefghijklmnop   # la contraseña de aplicación, sin espacios
+     mvn spring-boot:run
+     ```
+   - IntelliJ: *Run → Edit Configurations → FlotaSeguraApplication → Environment variables*, y pega
+     `SPRING_MAIL_HOST=smtp.gmail.com;SPRING_MAIL_PORT=587;SPRING_MAIL_USERNAME=tu.cuenta@gmail.com;SPRING_MAIL_PASSWORD=abcdefghijklmnop`
+4. Los correos de los usuarios de prueba (`@flotasegura.pe`) no existen. Entra como Administrador, ve a **Usuarios**
+   y edita un usuario para ponerle un correo tuyo real (o crea uno nuevo).
+5. Cierra sesión, entra a **¿Olvidaste tu contraseña?** y escribe ese correo. En la consola debe salir
+   `Correo de recuperación enviado a …` y el correo llega en unos segundos (revisa también Spam).
+6. Abre el enlace del correo, escribe la nueva contraseña (8+ caracteres con letras y números) e inicia sesión con ella.
+   El enlace vence a los 30 minutos y solo sirve una vez.
+
+> No subas tu contraseña de aplicación al repositorio. Si se filtra, bórrala en la misma página de Google.
 
 ## Usuarios de prueba
 
