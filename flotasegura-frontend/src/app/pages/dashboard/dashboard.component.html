@@ -1,4 +1,20 @@
 <div class="dashboard">
+  <section class="card filtro" aria-label="Periodo de análisis">
+    <div class="campo">
+      <label class="label" for="desde">Desde</label>
+      <input id="desde" class="input" type="date" [value]="desde()" (change)="cambiarDesde($event)" />
+    </div>
+    <div class="campo">
+      <label class="label" for="hasta">Hasta</label>
+      <input id="hasta" class="input" type="date" [value]="hasta()" (change)="cambiarHasta($event)" />
+    </div>
+    <button class="btn btn-primary" type="button" (click)="aplicarFiltro()">Aplicar</button>
+    <button class="btn btn-secondary" type="button" (click)="limpiarFiltro()">Mes actual</button>
+    @if (dashboard(); as datos) {
+      <span class="periodo">Periodo: {{ datos.desde }} al {{ datos.hasta }}</span>
+    }
+  </section>
+
   @if (error()) {
     <div class="alert-error" role="alert">
       <span class="material-symbols-outlined">error</span>
@@ -31,6 +47,67 @@
       }
     }
   </section>
+
+  <section class="kpis" aria-label="Indicadores de gestión del periodo">
+    @if (!cargando()) {
+      @for (kpi of indicadores(); track kpi.etiqueta) {
+        <article class="kpi">
+          <div class="kpi-cabecera">
+            <span class="kpi-label">{{ kpi.etiqueta }}</span>
+            <span class="kpi-icono" [class]="kpi.clase">
+              <span class="material-symbols-outlined">{{ kpi.icono }}</span>
+            </span>
+          </div>
+          <span class="kpi-value">{{ kpi.valor }}</span>
+        </article>
+      }
+    }
+  </section>
+
+  <div class="fila-graficos">
+    <section class="card grafico">
+      <div class="grafico-cabecera">
+        <div>
+          <h2 class="card-title">Preventivo vs. correctivo</h2>
+          <p class="grafico-subtitulo">Órdenes abiertas en el periodo según su tipo.</p>
+        </div>
+      </div>
+      <div class="grafico-lienzo">
+        <canvas #chartTipo aria-label="Gráfico de órdenes preventivas y correctivas" role="img"></canvas>
+      </div>
+    </section>
+
+    <section class="card grafico">
+      <div class="grafico-cabecera">
+        <div>
+          <h2 class="card-title">Vehículos con mayor costo</h2>
+          <p class="grafico-subtitulo">Top 5 por costo de órdenes cerradas en el periodo.</p>
+        </div>
+      </div>
+      @if (topCosto().length === 0) {
+        <p class="grafico-vacio">No hay órdenes cerradas en el periodo.</p>
+      } @else {
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Placa</th>
+              <th>Órdenes</th>
+              <th>Costo</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of topCosto(); track item.placa) {
+              <tr>
+                <td>{{ item.placa }}</td>
+                <td>{{ item.ordenes }}</td>
+                <td>{{ currency(item.costoTotal) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  </div>
 
   <section class="card grafico">
     <div class="grafico-cabecera">
