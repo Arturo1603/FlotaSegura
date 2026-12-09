@@ -1,9 +1,13 @@
 package pe.flotasegura.falla.service;
 
+import pe.flotasegura.alerta.dto.AlertaRequest;
+import pe.flotasegura.alerta.service.AlertaService;
 import pe.flotasegura.common.exception.RecursoNoEncontradoException;
 import pe.flotasegura.falla.dto.ReporteFallaRequest;
 import pe.flotasegura.falla.model.ReporteFalla;
 import pe.flotasegura.falla.repository.ReporteFallaRepository;
+import pe.flotasegura.orden.dto.OrdenTrabajoRequest;
+import pe.flotasegura.orden.service.OrdenTrabajoService;
 import pe.flotasegura.rol.model.Rol;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
@@ -39,6 +43,12 @@ class ReporteFallaServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private AlertaService alertaService;
+
+    @Mock
+    private OrdenTrabajoService ordenTrabajoService;
 
     @InjectMocks
     private ReporteFallaService reporteFallaService;
@@ -115,5 +125,51 @@ class ReporteFallaServiceTest {
                 () -> reporteFallaService.registrar(request(null)));
 
         verify(reporteFallaRepository, never()).save(any(ReporteFalla.class));
+    }
+
+    @Test
+    void registrarFallaAltaConMecanicoActivoCreaAlertaYOrden() {
+        Usuario mecanico = new Usuario(new Rol("Mecánico", "Taller"), "Pedro", "Gómez",
+                "pedro@flotasegura.com", "hash", "Q2", true, LocalDateTime.now());
+        ReflectionTestUtils.setField(mecanico, "id", 3L);
+        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo()));
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(conductor()));
+        when(reporteFallaRepository.save(any(ReporteFalla.class))).thenAnswer(i -> i.getArgument(0));
+        when(usuarioRepository.findAll()).thenReturn(List.of(mecanico));
+
+        ReporteFalla resultado = reporteFallaService.registrar(request(null));
+
+        assertEquals("OT_CREADA", resultado.getEstado());
+        verify(alertaService).registrar(any(AlertaRequest.class));
+        verify(ordenTrabajoService).registrar(any(OrdenTrabajoRequest.class));
+    }
+
+    @Test
+    void registrarFallaAltaSinMecanicosSoloCreaAlerta() {
+        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo()));
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(conductor()));
+        when(reporteFallaRepository.save(any(ReporteFalla.class))).thenAnswer(i -> i.getArgument(0));
+        when(usuarioRepository.findAll()).thenReturn(List.of());
+
+        ReporteFalla resultado = reporteFallaService.registrar(request(null));
+
+        assertEquals("ABIERTO", resultado.getEstado());
+        verify(alertaService).registrar(any(AlertaRequest.class));
+        verify(ordenTrabajoService, never()).registrar(any(OrdenTrabajoRequest.class));
+    }
+
+    @Test
+    void registrarFallaMediaNoCreaAlertaNiOrden() {
+        ReporteFallaRequest media = new ReporteFallaRequest(1L, 2L, "Ruido en el motor",
+                "MEDIA", null, null);
+        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo()));
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(conductor()));
+        when(reporteFallaRepository.save(any(ReporteFalla.class))).thenAnswer(i -> i.getArgument(0));
+
+        ReporteFalla resultado = reporteFallaService.registrar(media);
+
+        assertEquals("ABIERTO", resultado.getEstado());
+        verify(alertaService, never()).registrar(any(AlertaRequest.class));
+        verify(ordenTrabajoService, never()).registrar(any(OrdenTrabajoRequest.class));
     }
 }

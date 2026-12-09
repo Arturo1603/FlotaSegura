@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -274,7 +275,7 @@ class OrdenTrabajoServiceTest {
 
     @Test
     void cambiarEstadoACerradaFijaLaFechaDeCierre() {
-        OrdenTrabajo orden = orden("ABIERTA", new BigDecimal("120.00"), new BigDecimal("120.00"));
+        OrdenTrabajo orden = orden("EN_PROCESO", new BigDecimal("120.00"), new BigDecimal("120.00"));
         when(ordenTrabajoRepository.findById(1L)).thenReturn(Optional.of(orden));
         when(usuarioRepository.findById(2L)).thenReturn(Optional.of(mecanico()));
         when(ordenTrabajoRepository.save(any(OrdenTrabajo.class))).thenAnswer(i -> i.getArgument(0));
@@ -368,5 +369,39 @@ class OrdenTrabajoServiceTest {
                 () -> ordenTrabajoService.agregarRepuesto(1L, new ConsumoRepuestoRequest(3L, 2)));
 
         verify(detalleOrdenRepuestoRepository, never()).save(any(DetalleOrdenRepuesto.class));
+    }
+
+    @Test
+    void cambiarEstadoRechazaTransicionInvalida() {
+        OrdenTrabajo orden = orden("ABIERTA", new BigDecimal("120.00"), new BigDecimal("120.00"));
+        when(ordenTrabajoRepository.findById(1L)).thenReturn(Optional.of(orden));
+
+        assertThrows(ReglaNegocioException.class, () -> ordenTrabajoService.cambiarEstado(
+                1L, new CambioEstadoRequest("CERRADA", 2L, "Salto inválido")));
+
+        verify(ordenTrabajoRepository, never()).save(any(OrdenTrabajo.class));
+        verify(historialEstadoOrdenRepository, never()).save(any());
+    }
+
+    @Test
+    void agregarRepuestoRechazaOrdenCerrada() {
+        OrdenTrabajo orden = orden("CERRADA", new BigDecimal("120.00"), new BigDecimal("120.00"));
+        when(ordenTrabajoRepository.findById(1L)).thenReturn(Optional.of(orden));
+
+        assertThrows(ReglaNegocioException.class,
+                () -> ordenTrabajoService.agregarRepuesto(1L, new ConsumoRepuestoRequest(3L, 2)));
+
+        verify(repuestoRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void agregarRepuestoRechazaOrdenAnulada() {
+        OrdenTrabajo orden = orden("ANULADA", new BigDecimal("120.00"), new BigDecimal("120.00"));
+        when(ordenTrabajoRepository.findById(1L)).thenReturn(Optional.of(orden));
+
+        assertThrows(ReglaNegocioException.class,
+                () -> ordenTrabajoService.agregarRepuesto(1L, new ConsumoRepuestoRequest(3L, 2)));
+
+        verify(repuestoRepository, never()).findById(anyLong());
     }
 }

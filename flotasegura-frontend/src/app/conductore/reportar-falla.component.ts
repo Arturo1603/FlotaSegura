@@ -49,6 +49,9 @@ import { ReporteFallaRequest, Vehiculo } from '../core/models';
           @if (formulario.get('descripcion')?.touched && formulario.get('descripcion')?.errors?.['required']) {
             <div class="field-error">La descripción es obligatoria</div>
           }
+          @if (formulario.get('descripcion')?.touched && formulario.get('descripcion')?.errors?.['minlength']) {
+            <div class="field-error">La descripción debe tener al menos 10 caracteres.</div>
+          }
         </div>
 
         <div class="campo campo-ancho">
@@ -112,7 +115,7 @@ export class ReportarFallaComponent {
 
   readonly formulario = this.fb.nonNullable.group({
     vehiculoId: [null as number | null, [Validators.required]],
-    descripcion: ['', [Validators.required]],
+    descripcion: ['', [Validators.required, Validators.minLength(10)]],
     severidad: ['MEDIA', [Validators.required]],
     fotoUrl: [''],
   });

@@ -135,6 +135,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'ordenes/:id',
+        data: { title: 'Detalle de orden', roles: ROLES_MANTENIMIENTO },
+        canActivate: [roleGuard],
+        loadComponent: () =>
+          import('./orden/orden-detalle.component').then(
+            (m) => m.OrdenDetalleComponent,
+          ),
+      },
+      {
         path: 'repuestos',
         data: { title: 'Repuestos', roles: ROLES_MANTENIMIENTO },
         canActivate: [roleGuard],

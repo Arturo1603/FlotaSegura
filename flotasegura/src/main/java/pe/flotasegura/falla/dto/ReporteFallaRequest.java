@@ -15,7 +15,7 @@ public record ReporteFallaRequest(
         Long conductorId,
 
         @Schema(description = "Descripción de la falla.", example = "Ruido en el motor al acelerar.")
-        @NotBlank @Size(max = 500)
+        @NotBlank @Size(min = 10, max = 500)
         String descripcion,
 
         @Schema(description = "Severidad de la falla.", example = "ALTA")

@@ -1,9 +1,13 @@
 package pe.flotasegura.falla.service;
 
+import pe.flotasegura.alerta.dto.AlertaRequest;
+import pe.flotasegura.alerta.service.AlertaService;
 import pe.flotasegura.common.exception.RecursoNoEncontradoException;
 import pe.flotasegura.falla.dto.ReporteFallaRequest;
 import pe.flotasegura.falla.model.ReporteFalla;
 import pe.flotasegura.falla.repository.ReporteFallaRepository;
+import pe.flotasegura.orden.dto.OrdenTrabajoRequest;
+import pe.flotasegura.orden.service.OrdenTrabajoService;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
 import pe.flotasegura.vehiculo.model.Vehiculo;
@@ -12,21 +16,30 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
 public class ReporteFallaService {
 
+    private static final int LONGITUD_MAXIMA_MENSAJE = 255;
+
     private final ReporteFallaRepository reporteFallaRepository;
     private final VehiculoRepository vehiculoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final AlertaService alertaService;
+    private final OrdenTrabajoService ordenTrabajoService;
 
     public ReporteFallaService(ReporteFallaRepository reporteFallaRepository,
                                VehiculoRepository vehiculoRepository,
-                               UsuarioRepository usuarioRepository) {
+                               UsuarioRepository usuarioRepository,
+                               AlertaService alertaService,
+                               OrdenTrabajoService ordenTrabajoService) {
         this.reporteFallaRepository = reporteFallaRepository;
         this.vehiculoRepository = vehiculoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.alertaService = alertaService;
+        this.ordenTrabajoService = ordenTrabajoService;
     }
 
     @Transactional
@@ -49,7 +62,23 @@ public class ReporteFallaService {
                 LocalDateTime.now(),
                 estado
         );
-        return reporteFallaRepository.save(reporte);
+        ReporteFalla guardado = reporteFallaRepository.save(reporte);
+        if ("ALTA".equalsIgnoreCase(guardado.getSeveridad())) {
+            String mensaje = "Falla ALTA en " + vehiculo.getPlaca() + ": " + guardado.getDescripcion();
+            if (mensaje.length() > LONGITUD_MAXIMA_MENSAJE) {
+                mensaje = mensaje.substring(0, LONGITUD_MAXIMA_MENSAJE);
+            }
+            alertaService.registrar(new AlertaRequest(vehiculo.getId(), "FALLA", "ALTA", mensaje));
+            Usuario mecanico = buscarPrimerMecanicoActivo();
+            if (mecanico != null) {
+                ordenTrabajoService.registrar(new OrdenTrabajoRequest(
+                        vehiculo.getId(), null, guardado.getId(), mecanico.getId(),
+                        null, "CORRECTIVA", "ABIERTA", vehiculo.getKmActual(), null));
+                guardado.setEstado("OT_CREADA");
+                guardado = reporteFallaRepository.save(guardado);
+            }
+        }
+        return guardado;
     }
 
     @Transactional(readOnly = true)
@@ -69,5 +98,14 @@ public class ReporteFallaService {
         return reporteFallaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe un reporte de falla con el ID " + id + "."));
+    }
+
+    private Usuario buscarPrimerMecanicoActivo() {
+        return usuarioRepository.findAll().stream()
+                .filter(usuario -> Boolean.TRUE.equals(usuario.getActivo()))
+                .filter(usuario -> usuario.getRol() != null
+                        && "Mecánico".equalsIgnoreCase(usuario.getRol().getNombre()))
+                .min(Comparator.comparing(Usuario::getId))
+                .orElse(null);
     }
 }

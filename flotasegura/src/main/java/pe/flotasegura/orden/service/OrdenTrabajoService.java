@@ -159,6 +159,10 @@ public class OrdenTrabajoService {
     @Transactional
     public OrdenTrabajo cambiarEstado(Long id, CambioEstadoRequest request) {
         OrdenTrabajo orden = buscarPorId(id);
+        if (!ReglasMantenimiento.transicionValida(orden.getEstado(), request.estado())) {
+            throw new ReglaNegocioException(
+                    "Transición de estado no permitida: " + orden.getEstado() + " -> " + request.estado() + ".");
+        }
         Usuario usuario = buscarUsuario(request.usuarioId());
         LocalDateTime ahora = LocalDateTime.now();
         HistorialEstadoOrden historial = new HistorialEstadoOrden(
@@ -208,6 +212,9 @@ public class OrdenTrabajoService {
     @Transactional
     public DetalleOrdenRepuesto agregarRepuesto(Long id, ConsumoRepuestoRequest request) {
         OrdenTrabajo orden = buscarPorId(id);
+        if ("CERRADA".equalsIgnoreCase(orden.getEstado()) || "ANULADA".equalsIgnoreCase(orden.getEstado())) {
+            throw new ReglaNegocioException("No se pueden consumir repuestos en una orden cerrada o anulada.");
+        }
         Repuesto repuesto = repuestoRepository.findById(request.repuestoId())
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe un repuesto con el ID " + request.repuestoId() + "."));
