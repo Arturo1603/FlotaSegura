@@ -44,7 +44,9 @@ export class LoginComponent {
       },
       error: (error: unknown) => {
         this.cargando.set(false);
-        if (error instanceof HttpErrorResponse && error.status === 401) {
+        if (error instanceof HttpErrorResponse && error.status === 423) {
+          this.error.set(error.error?.mensaje ?? 'Cuenta bloqueada temporalmente por intentos fallidos.');
+        } else if (error instanceof HttpErrorResponse && error.status === 401) {
           this.error.set('Correo o contraseña incorrectos. Verifica tus datos e inténtalo de nuevo.');
         } else if (error instanceof HttpErrorResponse && error.status === 0) {
           this.error.set('No se pudo conectar con el servidor. Inténtalo más tarde.');

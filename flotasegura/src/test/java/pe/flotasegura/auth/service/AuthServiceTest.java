@@ -13,6 +13,10 @@ import pe.flotasegura.rol.model.Rol;
 import pe.flotasegura.usuario.dto.UsuarioResponse;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
+import pe.flotasegura.security.IntentosLoginService;
+import pe.flotasegura.security.JwtService;
+import pe.flotasegura.common.exception.CuentaBloqueadaException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,6 +44,15 @@ class AuthServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private JwtService jwtService;
+
+    @Mock
+    private IntentosLoginService intentosLoginService;
 
     @InjectMocks
     private AuthService authService;
@@ -51,8 +66,12 @@ class AuthServiceTest {
     @Test
     void loginDevuelveTokenYUsuarioCuandoElUsuarioEstaActivo() {
         when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(usuario(true)));
+        when(passwordEncoder.matches("FlotaSegura2026", "hash")).thenReturn(true);
+        when(jwtService.generarToken(any(), anyString(), anyString())).thenReturn("cabecera.datos.firma");
+        when(jwtService.getExpiracionSegundos()).thenReturn(3600L);
 
         LoginResponse respuesta = authService.login(new LoginRequest(EMAIL, "FlotaSegura2026"));
+        verify(intentosLoginService).registrarExito(EMAIL);
 
         assertNotNull(respuesta.token());
         assertEquals(3, respuesta.token().split("\\.").length);
@@ -72,6 +91,29 @@ class AuthServiceTest {
 
         assertThrows(CredencialesInvalidasException.class,
                 () -> authService.login(new LoginRequest(EMAIL, "FlotaSegura2026")));
+        verify(intentosLoginService).registrarFallo(EMAIL);
+    }
+
+    @Test
+    void loginLanzaExcepcionCuandoLaContrasenaEsIncorrecta() {
+        when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(usuario(true)));
+        when(passwordEncoder.matches("incorrecta", "hash")).thenReturn(false);
+
+        CredencialesInvalidasException ex = assertThrows(CredencialesInvalidasException.class,
+                () -> authService.login(new LoginRequest(EMAIL, "incorrecta")));
+
+        assertEquals("Credenciales incorrectas.", ex.getMessage());
+        verify(intentosLoginService).registrarFallo(EMAIL);
+        verify(jwtService, never()).generarToken(any(), anyString(), anyString());
+    }
+
+    @Test
+    void loginRechazaCuentaBloqueadaSinConsultarLaBaseDeDatos() {
+        doThrow(new CuentaBloqueadaException("bloqueada")).when(intentosLoginService).verificarBloqueo(EMAIL);
+
+        assertThrows(CuentaBloqueadaException.class,
+                () -> authService.login(new LoginRequest(EMAIL, "FlotaSegura2026")));
+        verify(usuarioRepository, never()).findByEmail(anyString());
     }
 
     @Test

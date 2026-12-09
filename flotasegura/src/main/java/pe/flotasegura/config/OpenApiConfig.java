@@ -1,6 +1,9 @@
 package pe.flotasegura.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.servers.Server;
@@ -16,6 +19,12 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI flotaSeguraOpenAPI() {
         return new OpenAPI()
+                // Botón "Authorize" en Swagger: pegar el token obtenido en /api/v1/auth/login
+                .components(new Components().addSecuritySchemes("bearerAuth", new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")))
+                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .info(new Info()
                         .title("API FlotaSegura")
                         .version("1.0.0")

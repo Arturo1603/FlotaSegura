@@ -14,6 +14,7 @@ import pe.flotasegura.common.exception.GlobalExceptionHandler;
 import pe.flotasegura.common.exception.RecursoNoEncontradoException;
 import pe.flotasegura.common.exception.ReglaNegocioException;
 import pe.flotasegura.usuario.dto.UsuarioResponse;
+import pe.flotasegura.common.exception.CuentaBloqueadaException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -191,5 +192,18 @@ class AuthControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.estado").value(400));
+    }
+
+    @Test
+    void loginDevuelve423CuandoLaCuentaEstaBloqueada() throws Exception {
+        when(authService.login(any(LoginRequest.class)))
+                .thenThrow(new CuentaBloqueadaException("Cuenta bloqueada temporalmente."));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest(EMAIL, "x"))))
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.estado").value(423))
+                .andExpect(jsonPath("$.mensaje").value("Cuenta bloqueada temporalmente."));
     }
 }

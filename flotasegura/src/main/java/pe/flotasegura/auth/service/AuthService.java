@@ -12,35 +12,53 @@ import pe.flotasegura.common.exception.ReglaNegocioException;
 import pe.flotasegura.usuario.dto.UsuarioResponse;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.Base64;
+import pe.flotasegura.security.IntentosLoginService;
+import pe.flotasegura.security.JwtService;
 
 @Service
 public class AuthService {
 
     private static final String TOKEN_TYPE = "Bearer";
-    private static final long EXPIRES_IN = 3600L;
     private static final String MENSAJE_RECUPERACION =
             "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.";
-    private static final String HEADER_JSON = "{\"alg\":\"none\",\"typ\":\"JWT\"}";
 
     private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final IntentosLoginService intentosLoginService;
 
-    public AuthService(UsuarioRepository usuarioRepository) {
+    public AuthService(UsuarioRepository usuarioRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       IntentosLoginService intentosLoginService) {
         this.usuarioRepository = usuarioRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.intentosLoginService = intentosLoginService;
     }
 
+    /**
+     * HU01: valida correo y contraseña (BCrypt), controla los intentos fallidos y emite un JWT firmado.
+     * El mensaje de error es el mismo si falla el correo o la contraseña (no revela cuál dato falló).
+     */
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
+        intentosLoginService.verificarBloqueo(request.email());
         Usuario usuario = usuarioRepository.findByEmail(request.email())
                 .filter(candidato -> Boolean.TRUE.equals(candidato.getActivo()))
-                .orElseThrow(() -> new CredencialesInvalidasException("Credenciales incorrectas."));
-        String token = generarToken(usuario);
-        return new LoginResponse(token, TOKEN_TYPE, EXPIRES_IN, LoginResponse.UsuarioSesion.from(usuario));
+                .orElse(null);
+        if (usuario == null || usuario.getPasswordHash() == null
+                || !passwordEncoder.matches(request.password(), usuario.getPasswordHash())) {
+            intentosLoginService.registrarFallo(request.email());
+            throw new CredencialesInvalidasException("Credenciales incorrectas.");
+        }
+        intentosLoginService.registrarExito(request.email());
+        String token = jwtService.generarToken(usuario.getId(), usuario.getEmail(), usuario.getRol().getNombre());
+        return new LoginResponse(token, TOKEN_TYPE, jwtService.getExpiracionSegundos(),
+                LoginResponse.UsuarioSesion.from(usuario));
     }
 
     @Transactional(readOnly = true)
@@ -79,20 +97,5 @@ public class AuthService {
         return usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe un usuario con el ID " + usuarioId + "."));
-    }
-
-    private String generarToken(Usuario usuario) {
-        Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
-        long expiracion = Instant.now().getEpochSecond() + EXPIRES_IN;
-        String payloadJson = String.format(
-                "{\"sub\":\"%d\",\"email\":\"%s\",\"rol\":\"%s\",\"exp\":%d}",
-                usuario.getId(),
-                usuario.getEmail(),
-                usuario.getRol().getNombre(),
-                expiracion
-        );
-        String header = encoder.encodeToString(HEADER_JSON.getBytes(StandardCharsets.UTF_8));
-        String payload = encoder.encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
-        return header + "." + payload + ".mock-signature";
     }
 }
