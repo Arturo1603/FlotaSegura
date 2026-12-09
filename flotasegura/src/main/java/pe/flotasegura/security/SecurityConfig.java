@@ -31,6 +31,7 @@ import java.util.List;
 public class SecurityConfig {
 
     static final String ROL_ADMINISTRADOR = "Administrador";
+    static final String ROL_JEFE_FLOTA = "Jefe de Flota";
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
@@ -73,6 +74,34 @@ public class SecurityConfig {
                         .hasAuthority(ROL_ADMINISTRADOR)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/**", "/api/v1/roles/**")
                         .hasAuthority(ROL_ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/vehiculos/conductores")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vehiculos")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/vehiculos/*")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/vehiculos/*")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/vehiculos/mis-vehiculos")
+                        .hasAuthority("Conductor")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vehiculos/*/kilometraje")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, "Conductor")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/vehiculos/*/kilometraje")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Conductor")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/vehiculos/*/asignar-ruta")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(
+                                "/api/v1/vehiculos/*/documentos",
+                                "/api/v1/vehiculos/*/documentos/**")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/alertas/generar")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers("/api/v1/alertas", "/api/v1/alertas/**")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Mecánico")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/repuestos")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Mecánico")
+                        .requestMatchers("/api/v1/repuestos", "/api/v1/repuestos/**")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

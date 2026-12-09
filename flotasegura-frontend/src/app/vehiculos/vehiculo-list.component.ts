@@ -12,19 +12,91 @@ import { km } from '../core/format';
     <section class="card">
       <div class="cabecera">
         <h2 class="card-title">Vehículos</h2>
-        <a
-          class="btn btn-primary"
-          routerLink="/vehiculos/nuevo"
-          aria-label="Nuevo vehículo"
-        >
+        <a class="btn btn-primary" routerLink="/vehiculos/nuevo" aria-label="Nuevo vehículo">
           <span class="material-symbols-outlined">add</span>
           Nuevo vehículo
         </a>
       </div>
 
+      @if (!cargando() && !error()) {
+        <div class="indicadores">
+          <div class="kpi">
+            <span class="kpi-label">Total de vehículos</span>
+            <span class="kpi-value">{{ totalVehiculos() }}</span>
+          </div>
+
+          <div class="kpi">
+            <span class="kpi-label">Activos</span>
+            <span class="kpi-value">{{ totalActivos() }}</span>
+          </div>
+
+          <div class="kpi">
+            <span class="kpi-label">En taller</span>
+            <span class="kpi-value">{{ totalEnTaller() }}</span>
+          </div>
+
+          <div class="kpi">
+            <span class="kpi-label">Bloqueados</span>
+            <span class="kpi-value">
+              {{ vehiculosBloqueados().length }}
+            </span>
+          </div>
+
+          <div class="kpi">
+            <span class="kpi-label">Inactivos</span>
+            <span class="kpi-value">{{ totalInactivos() }}</span>
+          </div>
+        </div>
+
+        <div class="filtros">
+          <div class="campo">
+            <label class="label" for="filtroTipo">Tipo de vehículo</label>
+
+            <select
+              #tipoFiltro
+              id="filtroTipo"
+              class="input"
+              [value]="filtroTipo()"
+              (change)="filtroTipo.set(tipoFiltro.value)"
+            >
+              <option value="">Todos los tipos</option>
+
+              @for (tipo of tiposVehiculo(); track tipo) {
+                <option [value]="tipo">{{ tipo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="campo">
+            <label class="label" for="filtroEstado">Estado</label>
+
+            <select
+              #estadoFiltro
+              id="filtroEstado"
+              class="input"
+              [value]="filtroEstado()"
+              (change)="filtroEstado.set(estadoFiltro.value)"
+            >
+              <option value="">Todos los estados</option>
+
+              @for (estado of estadosVehiculo; track estado.valor) {
+                <option [value]="estado.valor">
+                  {{ estado.nombre }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-secondary" (click)="limpiarFiltros()">
+            Limpiar filtros
+          </button>
+        </div>
+      }
+
       @if (vehiculosBloqueados().length > 0) {
         <div class="alert-error" style="margin-bottom: 16px;">
-          Hay {{ vehiculosBloqueados().length }} vehículo(s) bloqueado(s) por mantenimiento vencido. No pueden asignarse a ruta ni registrar salida hasta regularizar su mantenimiento.
+          Hay {{ vehiculosBloqueados().length }} vehículo(s) bloqueado(s) por mantenimiento vencido.
+          No pueden asignarse a ruta ni registrar salida hasta regularizar su mantenimiento.
         </div>
       }
 
@@ -53,11 +125,14 @@ import { km } from '../core/format';
         <div class="empty-state">
           <span class="material-symbols-outlined">directions_car</span>
           <p>No hay vehículos registrados.</p>
-          <a
-            class="btn btn-primary"
-            routerLink="/vehiculos/nuevo"
-            aria-label="Nuevo vehículo"
-          >Nuevo vehículo</a>
+          <a class="btn btn-primary" routerLink="/vehiculos/nuevo" aria-label="Nuevo vehículo"
+            >Nuevo vehículo</a
+          >
+        </div>
+      } @else if (vehiculosFiltrados().length === 0) {
+        <div class="empty-state">
+          <span class="material-symbols-outlined">search_off</span>
+          <p>No se encontraron vehículos con los filtros seleccionados.</p>
         </div>
       } @else {
         <div class="tabla-scroll">
@@ -76,7 +151,7 @@ import { km } from '../core/format';
               </tr>
             </thead>
             <tbody>
-              @for (v of vehiculos(); track v.id) {
+              @for (v of vehiculosFiltrados(); track v.id) {
                 <tr>
                   <td>{{ v.placa }}</td>
                   <td>{{ v.marca }}</td>
@@ -98,20 +173,36 @@ import { km } from '../core/format';
                         <div class="motivo-bloqueo">{{ motivoBloqueo(v.id) }}</div>
                       }
                       @default {
-                        <span class="badge badge-gray">{{ v.estado === 'INACTIVO' ? 'Inactivo' : v.estado }}</span>
+                        <span class="badge badge-gray">{{
+                          v.estado === 'INACTIVO' ? 'Inactivo' : v.estado
+                        }}</span>
                       }
                     }
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      class="btn btn-secondary btn-sm"
-                      [disabled]="v.estado !== 'ACTIVO' || procesandoId() === v.id"
-                      [title]="v.estado === 'BLOQUEADO' ? 'Bloqueado por mantenimiento vencido' : 'Registrar salida'"
-                      (click)="registrarSalida(v)"
-                    >
-                      {{ procesandoId() === v.id ? 'Registrando…' : 'Registrar salida' }}
-                    </button>
+                    <div class="acciones-vehiculo">
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        [disabled]="v.estado !== 'ACTIVO' || procesandoId() === v.id"
+                        [title]="
+                          v.estado === 'BLOQUEADO'
+                            ? 'Bloqueado por mantenimiento vencido'
+                            : 'Registrar salida'
+                        "
+                        (click)="registrarSalida(v)"
+                      >
+                        {{ procesandoId() === v.id ? 'Registrando…' : 'Registrar salida' }}
+                      </button>
+
+                      <a
+                        class="btn btn-secondary btn-sm"
+                        [routerLink]="['/vehiculos', v.id, 'editar']"
+                      >
+                        <span class="material-symbols-outlined">edit</span>
+                        Editar
+                      </a>
+                    </div>
                   </td>
                 </tr>
               }
@@ -185,6 +276,48 @@ import { km } from '../core/format';
           background-color: var(--color-fondo);
         }
       }
+      .indicadores {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .filtros {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: flex-end;
+        margin-bottom: 20px;
+      }
+
+      .filtros .campo {
+        flex: 1;
+        min-width: 180px;
+      }
+      .acciones-vehiculo {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+
+      .acciones-vehiculo .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 36px;
+        box-sizing: border-box;
+      }
+
+      .acciones-vehiculo a,
+      .acciones-vehiculo a:hover {
+        text-decoration: none;
+      }
+
+      .acciones-vehiculo .material-symbols-outlined {
+        font-size: 18px;
+      }
     `,
   ],
 })
@@ -204,8 +337,47 @@ export class VehiculoListComponent {
     this.vehiculos().filter((v) => v.estado === 'BLOQUEADO'),
   );
 
+  readonly filtroTipo = signal('');
+  readonly filtroEstado = signal('');
+
+  readonly tiposVehiculo = computed(() => [...new Set(this.vehiculos().map((v) => v.tipo))].sort());
+
+  readonly estadosVehiculo = [
+    { valor: 'ACTIVO', nombre: 'Activo' },
+    { valor: 'EN_TALLER', nombre: 'En taller' },
+    { valor: 'BLOQUEADO', nombre: 'Bloqueado' },
+    { valor: 'INACTIVO', nombre: 'Inactivo' },
+  ];
+
+  readonly vehiculosFiltrados = computed(() =>
+    this.vehiculos().filter(
+      (v) =>
+        (!this.filtroTipo() || v.tipo === this.filtroTipo()) &&
+        (!this.filtroEstado() || v.estado === this.filtroEstado()),
+    ),
+  );
+
+  readonly totalVehiculos = computed(() => this.vehiculos().length);
+
+  readonly totalActivos = computed(
+    () => this.vehiculos().filter((v) => v.estado === 'ACTIVO').length,
+  );
+
+  readonly totalEnTaller = computed(
+    () => this.vehiculos().filter((v) => v.estado === 'EN_TALLER').length,
+  );
+
+  readonly totalInactivos = computed(
+    () => this.vehiculos().filter((v) => v.estado === 'INACTIVO').length,
+  );
+
   constructor() {
     this.cargar();
+  }
+
+  limpiarFiltros(): void {
+    this.filtroTipo.set('');
+    this.filtroEstado.set('');
   }
 
   cargar(): void {

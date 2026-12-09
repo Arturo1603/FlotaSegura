@@ -25,6 +25,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import pe.flotasegura.vehiculo.dto.ConductorResponse;
+import org.springframework.web.bind.annotation.RequestParam;
+import pe.flotasegura.security.JwtService;
+import org.springframework.security.core.Authentication;
 
 import java.util.List;
 
@@ -58,14 +62,37 @@ public class VehiculoController {
 
     @Operation(
             summary = "Listar vehículos",
-            description = "Devuelve todos los vehículos registrados."
+            description = "Devuelve los vehículos registrados y permite filtrar por tipo y estado."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Listado de vehículos.")
     })
     @GetMapping
-    public List<VehiculoResponse> listar() {
-        return vehiculoService.listar().stream().map(VehiculoResponse::from).toList();
+    public List<VehiculoResponse> listar(
+            @RequestParam(name = "tipo", required = false) String tipo,
+            @RequestParam(name = "estado", required = false) String estado) {
+
+        return vehiculoService.listar(tipo, estado)
+                .stream()
+                .map(VehiculoResponse::from)
+                .toList();
+    }
+
+    @Operation(
+            summary = "Listar conductores",
+            description = "Devuelve los conductores disponibles para asignar a un vehículo."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de conductores."),
+            @ApiResponse(responseCode = "401", description = "Usuario no autenticado."),
+            @ApiResponse(responseCode = "403", description = "Usuario sin permisos.")
+    })
+    @GetMapping("/conductores")
+    public List<ConductorResponse> listarConductores() {
+        return vehiculoService.listarConductores()
+                .stream()
+                .map(ConductorResponse::from)
+                .toList();
     }
 
     @Operation(
@@ -85,7 +112,7 @@ public class VehiculoController {
 
     @Operation(
             summary = "Actualizar un vehículo",
-            description = "Actualiza los datos de un vehículo existente."
+            description = "Actualiza los datos generales de un vehículo sin modificar directamente su kilometraje ni su estado."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Vehículo actualizado correctamente."),
@@ -154,37 +181,84 @@ public class VehiculoController {
 
     @Operation(
             summary = "Registrar lectura de kilometraje",
-            description = "Registra una lectura de kilometraje para un vehículo y actualiza su kilometraje actual."
+            description = "Registra el kilometraje sin permitir valores menores al actual y recalcula el mantenimiento."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Lectura registrada correctamente."),
             @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos."),
-            @ApiResponse(responseCode = "404", description = "El vehículo o el usuario no existen.")
+            @ApiResponse(responseCode = "401", description = "Usuario no autenticado."),
+            @ApiResponse(responseCode = "403", description = "Usuario sin permisos o vehículo no asignado."),
+            @ApiResponse(responseCode = "404", description = "El vehículo o usuario no existen."),
+            @ApiResponse(responseCode = "422", description = "Kilometraje menor al registrado.")
     })
     @PostMapping("/{id}/kilometraje")
     @ResponseStatus(HttpStatus.CREATED)
     public LecturaKilometrajeResponse registrarKilometraje(
             @Parameter(description = "Identificador del vehículo.", example = "1")
             @PathVariable Long id,
-            @Valid @RequestBody LecturaKilometrajeRequest request) {
-        LecturaKilometraje lectura = vehiculoService.registrarKilometraje(id, request);
+            @Valid @RequestBody LecturaKilometrajeRequest request,
+            Authentication autenticacion) {
+
+        JwtService.JwtClaims claims =
+                (JwtService.JwtClaims) autenticacion.getPrincipal();
+
+        LecturaKilometraje lectura = vehiculoService.registrarKilometraje(
+                id,
+                claims.usuarioId(),
+                claims.rol(),
+                request
+        );
+
         return LecturaKilometrajeResponse.from(lectura);
     }
 
     @Operation(
             summary = "Listar lecturas de kilometraje",
-            description = "Devuelve las lecturas de kilometraje de un vehículo, de la más reciente a la más antigua."
+            description = "Devuelve el historial de kilometraje del vehículo, de la lectura más reciente a la más antigua."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Listado de lecturas."),
+            @ApiResponse(responseCode = "401", description = "Usuario no autenticado."),
+            @ApiResponse(responseCode = "403", description = "Usuario sin permisos o vehículo no asignado."),
             @ApiResponse(responseCode = "404", description = "El vehículo no existe.")
     })
     @GetMapping("/{id}/kilometraje")
     public List<LecturaKilometrajeResponse> listarKilometrajes(
             @Parameter(description = "Identificador del vehículo.", example = "1")
-            @PathVariable Long id) {
-        return vehiculoService.listarKilometrajes(id).stream()
+            @PathVariable Long id,
+            Authentication autenticacion) {
+
+        JwtService.JwtClaims claims =
+                (JwtService.JwtClaims) autenticacion.getPrincipal();
+
+        return vehiculoService.listarKilometrajes(
+                        id,
+                        claims.usuarioId(),
+                        claims.rol())
+                .stream()
                 .map(LecturaKilometrajeResponse::from)
+                .toList();
+    }
+
+    @Operation(
+            summary = "Listar mis vehículos",
+            description = "Devuelve los vehículos asignados al conductor autenticado."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de vehículos asignados."),
+            @ApiResponse(responseCode = "401", description = "Usuario no autenticado."),
+            @ApiResponse(responseCode = "403", description = "Usuario sin permisos.")
+    })
+    @GetMapping("/mis-vehiculos")
+    public List<VehiculoResponse> listarMisVehiculos(
+            Authentication autenticacion) {
+
+        JwtService.JwtClaims claims =
+                (JwtService.JwtClaims) autenticacion.getPrincipal();
+
+        return vehiculoService.listarMisVehiculos(claims.usuarioId())
+                .stream()
+                .map(VehiculoResponse::from)
                 .toList();
     }
 }

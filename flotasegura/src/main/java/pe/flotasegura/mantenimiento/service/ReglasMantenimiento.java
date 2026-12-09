@@ -61,6 +61,25 @@ public final class ReglasMantenimiento {
         return ESTADO_PENDIENTE;
     }
 
+    public static String clasificarDocumento(
+            LocalDate vencimiento, LocalDate hoy) {
+
+        if (vencimiento == null) {
+            return ESTADO_PENDIENTE;
+        }
+
+        if (vencimiento.isBefore(hoy)) {
+            return ESTADO_VENCIDO;
+        }
+
+        if (ChronoUnit.DAYS.between(hoy, vencimiento)
+                <= UMBRAL_DIAS_DOCUMENTO) {
+            return ESTADO_PROXIMO;
+        }
+
+        return ESTADO_PENDIENTE;
+    }
+
     public static boolean excedeTolerancia(Integer kmActual, Integer proximoKm, Integer toleranciaKm) {
         if (kmActual == null || proximoKm == null || toleranciaKm == null || toleranciaKm < 0) {
             return false;

@@ -1,10 +1,8 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
-import { AuthService } from '../core/auth.service';
 import { RepuestoService } from '../core/repuesto.service';
-import { MovimientoInventario, MovimientoInventarioRequest } from '../core/models';
-import { currency, date } from '../core/format';
+import { MovimientoInventarioRequest } from '../core/models';
 
 @Component({
   selector: 'app-movimientos-repuesto',
@@ -12,27 +10,31 @@ import { currency, date } from '../core/format';
   template: `
     <section class="card">
       <h2 class="card-title">Movimiento de inventario - {{ repuestoNombre() }}</h2>
+
+      @if (error()) {
+        <div class="alert-error">{{ error() }}</div>
+      }
+
+      <p>
+        Stock disponible: <strong>{{ stockActual() }}</strong>
+      </p>
+
       <form [formGroup]="form" (ngSubmit)="onSubmit()">
-        @if (form.get('tipo')?.touched && form.get('tipo')?.errors?.['required']) {
-          <div class="field-error">El tipo es obligatorio</div>
+        @if (form.get('tipo')?.touched && form.get('tipo')?.invalid) {
+          <div class="field-error">El tipo es obligatorio.</div>
         }
 
-        @if (form.get('cantidad')?.touched && form.get('cantidad')?.errors?.['required']) {
-          <div class="field-error">La cantidad es obligatoria</div>
-        }
-        @if (form.get('cantidad')?.touched && form.get('cantidad')?.errors?.['min']) {
-          <div class="field-error">La cantidad debe ser positiva</div>
+        @if (form.get('cantidad')?.touched && form.get('cantidad')?.invalid) {
+          <div class="field-error">La cantidad debe ser un número entero positivo.</div>
         }
 
-        @if (form.get('motivo')?.touched && form.get('motivo')?.errors?.['required']) {
-          <div class="field-error">El motivo es obligatorio</div>
-        }
-        @if (form.get('motivo')?.touched && form.get('motivo')?.errors?.['maxlength']) {
-          <div class="field-error">Máximo 150 caracteres</div>
+        @if (form.get('motivo')?.touched && form.get('motivo')?.invalid) {
+          <div class="field-error">Ingresa un motivo de máximo 150 caracteres.</div>
         }
 
         <div class="campo">
           <label class="label" for="tipo">Tipo</label>
+
           <select formControlName="tipo" id="tipo">
             <option value="" disabled>Seleccionar tipo</option>
             <option value="ENTRADA">ENTRADA</option>
@@ -42,16 +44,27 @@ import { currency, date } from '../core/format';
 
         <div class="campo">
           <label class="label" for="cantidad">Cantidad</label>
-          <input formControlName="cantidad" id="cantidad" type="number" min="1" required />
+
+          <input formControlName="cantidad" id="cantidad" type="number" min="1" step="1" />
         </div>
 
         <div class="campo">
           <label class="label" for="motivo">Motivo</label>
-          <input formControlName="motivo" id="motivo" type="text" placeholder="Motivo del movimiento" maxlength="150" />
+
+          <input
+            formControlName="motivo"
+            id="motivo"
+            type="text"
+            placeholder="Motivo del movimiento"
+            maxlength="150"
+          />
         </div>
 
         <div style="display: flex; gap: 8px; margin-top: 20px;">
-          <button type="submit" class="btn btn-primary">Registrar movimiento</button>
+          <button type="submit" class="btn btn-primary" [disabled]="guardando() || cargando()">
+            {{ guardando() ? 'Registrando...' : 'Registrar movimiento' }}
+          </button>
+
           <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancelar</button>
         </div>
       </form>
@@ -68,65 +81,82 @@ import { currency, date } from '../core/format';
 export class MovimientosRepuestoComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly auth = inject(AuthService);
   private readonly service = inject(RepuestoService);
 
-  repuestoId = signal<number | null>(null);
-  repuestoNombre = signal<string>('');
-  currency = currency;
-  date = date;
-  userId = computed(() => this.auth.usuario()?.id ?? 1);
-  form = new FormGroup({
+  readonly repuestoId = signal<number | null>(null);
+  readonly repuestoNombre = signal('');
+  readonly stockActual = signal(0);
+  readonly cargando = signal(true);
+  readonly guardando = signal(false);
+  readonly error = signal<string | null>(null);
+
+  readonly form = new FormGroup({
     tipo: new FormControl<string>('', [Validators.required]),
-    cantidad: new FormControl<number>(1, [Validators.required, Validators.min(1)]),
+    cantidad: new FormControl<number>(1, [
+      Validators.required,
+      Validators.min(1),
+      Validators.pattern(/^\d+$/),
+    ]),
     motivo: new FormControl<string>('', [Validators.required, Validators.maxLength(150)]),
   });
 
   constructor() {
-    const nav = this.router.getCurrentNavigation();
-    const state = nav?.extras?.state;
-    const paramId = this.route.snapshot.paramMap.get('id');
-    const id = Number(state?.['repuestoId'] ?? paramId);
-    if (!Number.isNaN(id) && id > 0) {
-      this.repuestoId.set(id);
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+
+    if (id > 0) {
       this.service.getById(id).subscribe({
-        next: (repuesto) => this.repuestoNombre.set(repuesto.nombre),
-        error: () => this.repuestoNombre.set(`Repuesto #${id}`),
+        next: (repuesto) => {
+          this.repuestoId.set(id);
+          this.repuestoNombre.set(repuesto.nombre);
+          this.stockActual.set(repuesto.stockActual);
+          this.cargando.set(false);
+        },
+        error: () => {
+          this.error.set('No se pudo cargar el repuesto.');
+          this.cargando.set(false);
+        },
       });
+    } else {
+      this.cargando.set(false);
+      this.error.set('No se encontró el repuesto.');
     }
   }
 
   onSubmit(): void {
-    if (this.form.invalid) {
+    const id = this.repuestoId();
+
+    if (id === null || this.guardando()) {
       return;
     }
 
-    const valores = {
-      ...this.form.value,
-      usuarioId: this.userId(),
-    } as MovimientoInventarioRequest;
+    this.error.set(null);
 
-    this.service.createMovimiento(this.repuestoId()!, valores).subscribe({
-      next: (mov) => {
-        this.showSuccess(`Movimiento registrado: ${mov.tipo} - ${mov.cantidad}`);
-        this.router.navigate(['/repuestos', this.repuestoId()!, 'kardex']);
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    const valores = this.form.getRawValue() as MovimientoInventarioRequest;
+
+    this.guardando.set(true);
+
+    this.service.createMovimiento(id, valores).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.router.navigate(['/repuestos', id, 'kardex']);
       },
       error: (err) => {
-        console.error('Error al crear movimiento', err);
-        this.showError('Error al registrar el movimiento');
+        this.guardando.set(false);
+        this.error.set(err.error?.mensaje ?? 'No se pudo registrar el movimiento.');
       },
     });
   }
 
   onCancel(): void {
-    this.router.navigate(['/repuestos', this.repuestoId()!, 'kardex']);
-  }
-
-  private showSuccess(mensaje: string): void {
-    alert(mensaje);
-  }
-
-  private showError(mensaje: string): void {
-    alert(mensaje);
+    if (this.repuestoId() !== null) {
+      this.router.navigate(['/repuestos', this.repuestoId(), 'kardex']);
+    } else {
+      this.router.navigate(['/repuestos']);
+    }
   }
 }

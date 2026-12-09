@@ -39,17 +39,11 @@
         @if (puedeVerAlertas()) {
           <a class="campana" routerLink="/alertas" aria-label="Alertas pendientes">
             <span class="material-symbols-outlined">notifications</span>
+
             @if (pendientes() > 0) {
               <span class="contador">{{ pendientes() }}</span>
             }
           </a>
-        } @else {
-          <div class="campana" aria-label="Alertas pendientes">
-            <span class="material-symbols-outlined">notifications</span>
-            @if (pendientes() > 0) {
-              <span class="contador">{{ pendientes() }}</span>
-            }
-          </div>
         }
 
         <a class="usuario" routerLink="/perfil" title="Mi perfil">

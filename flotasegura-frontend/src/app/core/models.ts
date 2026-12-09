@@ -29,6 +29,22 @@ export interface Vehiculo {
   conductorNombre: string | null;
 }
 
+export interface VehiculoRequest {
+  conductorId: number | null;
+  placa: string;
+  marca: string;
+  modelo: string;
+  anio: number | null;
+  tipo: string;
+  kmActual: number;
+  estado: string | null;
+}
+
+export interface Conductor {
+  id: number;
+  nombre: string;
+}
+
 export interface DocumentoVehicular {
   id: number;
   vehiculoId: number;
@@ -45,6 +61,10 @@ export interface LecturaKilometraje {
   usuarioId: number;
   kilometraje: number;
   fechaLectura: string;
+}
+
+export interface LecturaKilometrajeRequest {
+  kilometraje: number;
 }
 
 export interface PlanMantenimiento {
@@ -130,6 +150,7 @@ export interface Repuesto {
   stockActual: number;
   stockMinimo: number;
   costoUnitario: number;
+  stockBajo: boolean;
 }
 
 export interface MovimientoInventario {
@@ -238,10 +259,10 @@ export interface RolRequest {
 
 export interface DocumentoVehicularRequest {
   tipo: string;
-  numero: string | null;
-  fechaEmision: string | null;
+  numero: string;
+  fechaEmision: string;
   fechaVencimiento: string | null;
-  archivoUrl: string | null;
+  archivo: File;
 }
 
 export interface PlanMantenimientoRequest {

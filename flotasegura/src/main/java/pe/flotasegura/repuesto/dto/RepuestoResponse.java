@@ -11,7 +11,8 @@ public record RepuestoResponse(
         String unidadMedida,
         Integer stockActual,
         Integer stockMinimo,
-        BigDecimal costoUnitario
+        BigDecimal costoUnitario,
+        boolean stockBajo
 ) {
 
     public static RepuestoResponse from(Repuesto repuesto) {
@@ -22,7 +23,8 @@ public record RepuestoResponse(
                 repuesto.getUnidadMedida(),
                 repuesto.getStockActual(),
                 repuesto.getStockMinimo(),
-                repuesto.getCostoUnitario()
+                repuesto.getCostoUnitario(),
+                repuesto.getStockActual() < repuesto.getStockMinimo()
         );
     }
 }

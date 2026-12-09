@@ -1,12 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/api.service';
-import {
-  DocumentoVehicular,
-  DocumentoVehicularRequest,
-  Vehiculo,
-} from '../../core/models';
+import { DocumentoVehicular, DocumentoVehicularRequest, Vehiculo } from '../../core/models';
 import { date } from '../../core/format';
 
 @Component({
@@ -18,67 +15,112 @@ import { date } from '../../core/format';
         <h2 class="card-title">Documentos vehiculares</h2>
       </div>
 
+      @if (error()) {
+        <div class="alert-error mensaje">{{ error() }}</div>
+      }
+
+      @if (exito()) {
+        <div class="alert-ok mensaje">{{ exito() }}</div>
+      }
+
       <div class="selector">
         <label class="label" for="vehiculoId">Vehículo</label>
+
         <select
           class="input"
           id="vehiculoId"
           [value]="vehiculoId() ?? ''"
+          [disabled]="cargandoVehiculos() || cargando() || guardando()"
           (change)="seleccionarVehiculo($event)"
         >
           <option value="">Seleccionar vehículo</option>
+
           @for (vehiculo of vehiculos(); track vehiculo.id) {
-            <option [value]="vehiculo.id">{{ vehiculo.placa }} - {{ vehiculo.marca }} {{ vehiculo.modelo }}</option>
+            <option [value]="vehiculo.id" [selected]="vehiculo.id === vehiculoId()">
+              {{ vehiculo.placa }} - {{ vehiculo.marca }} {{ vehiculo.modelo }}
+            </option>
           }
         </select>
       </div>
 
       @if (vehiculoId() !== null) {
         <form class="formulario" [formGroup]="formulario" (ngSubmit)="crear()">
-          @if (error()) {
-            <div class="alert-error">{{ error() }}</div>
-          }
-          @if (exito()) {
-            <div class="alert-ok">{{ exito() }}</div>
-          }
-
           <div class="campo">
             <label class="label" for="tipo">Tipo</label>
-            <input class="input" id="tipo" type="text" formControlName="tipo" placeholder="SOAT, CITV, Tarjeta de Propiedad…" />
-            @if (formulario.get('tipo')?.touched && formulario.get('tipo')?.errors?.['required']) {
-              <div class="field-error">El tipo es obligatorio</div>
+
+            <input
+              class="input"
+              id="tipo"
+              type="text"
+              formControlName="tipo"
+              placeholder="SOAT, CITV, Tarjeta de Propiedad…"
+            />
+
+            @if (formulario.controls.tipo.touched && formulario.controls.tipo.invalid) {
+              <div class="field-error">Ingresa un tipo de máximo 30 caracteres.</div>
             }
           </div>
 
           <div class="campo">
             <label class="label" for="numero">Número</label>
+
             <input class="input" id="numero" type="text" formControlName="numero" />
+
+            @if (formulario.controls.numero.touched && formulario.controls.numero.invalid) {
+              <div class="field-error">Ingresa un número de máximo 40 caracteres.</div>
+            }
           </div>
 
           <div class="campo">
-            <label class="label" for="fechaEmision">Fecha de emisión</label>
+            <label class="label" for="fechaEmision"> Fecha de emisión </label>
+
             <input class="input" id="fechaEmision" type="date" formControlName="fechaEmision" />
+
+            @if (
+              formulario.controls.fechaEmision.touched && formulario.controls.fechaEmision.invalid
+            ) {
+              <div class="field-error">La fecha de emisión es obligatoria.</div>
+            }
           </div>
 
           <div class="campo">
-            <label class="label" for="fechaVencimiento">Fecha de vencimiento</label>
-            <input class="input" id="fechaVencimiento" type="date" formControlName="fechaVencimiento" />
+            <label class="label" for="fechaVencimiento"> Fecha de vencimiento </label>
+
+            <input
+              class="input"
+              id="fechaVencimiento"
+              type="date"
+              formControlName="fechaVencimiento"
+            />
           </div>
 
           <div class="campo">
-            <label class="label" for="archivoUrl">Archivo (URL)</label>
-            <input class="input" id="archivoUrl" type="text" formControlName="archivoUrl" />
+            <label class="label" for="archivo">Archivo adjunto</label>
+
+            <input
+              #archivoInput
+              class="input"
+              id="archivo"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              [disabled]="guardando()"
+              (change)="seleccionarArchivo($event)"
+            />
+
+            <small class="texto-secundario"> PDF, JPG o PNG. Máximo 5 MB. </small>
           </div>
 
           <div class="acciones">
-            <button type="submit" class="btn btn-primary" [disabled]="guardando()">
+            <button type="submit" class="btn btn-primary" [disabled]="guardando() || cargando()">
               {{ guardando() ? 'Guardando…' : 'Agregar documento' }}
             </button>
           </div>
         </form>
       }
 
-      @if (vehiculoId() === null) {
+      @if (cargandoVehiculos()) {
+        <p class="texto-secundario">Cargando vehículos…</p>
+      } @else if (vehiculoId() === null) {
         <div class="empty-state">
           <span class="material-symbols-outlined">description</span>
           <p>Selecciona un vehículo para ver sus documentos.</p>
@@ -102,6 +144,7 @@ import { date } from '../../core/format';
                 <th>Archivo</th>
               </tr>
             </thead>
+
             <tbody>
               @for (documento of documentos(); track documento.id) {
                 <tr>
@@ -111,9 +154,16 @@ import { date } from '../../core/format';
                   <td>{{ date(documento.fechaVencimiento) }}</td>
                   <td>
                     @if (documento.archivoUrl) {
-                      <a class="table-actions" [href]="documento.archivoUrl" target="_blank" rel="noopener">Ver</a>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="descargar(documento)"
+                      >
+                        <span class="material-symbols-outlined"> download </span>
+                        Descargar
+                      </button>
                     } @else {
-                      <span>—</span>
+                      <span class="texto-secundario">Sin archivo</span>
                     }
                   </td>
                 </tr>
@@ -146,9 +196,34 @@ import { date } from '../../core/format';
         border-radius: var(--radio-control);
       }
 
-      .formulario .alert-error,
-      .formulario .alert-ok {
-        grid-column: 1 / -1;
+      input[type='file'] {
+        width: 100%;
+        min-width: 0;
+        padding: 6px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      input[type='file']::file-selector-button {
+        background: var(--color-primario);
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 12px;
+        margin-right: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.2s ease;
+      }
+
+      input[type='file']::file-selector-button:hover {
+        background: #205a91;
+      }
+
+      input[type='file']:disabled::file-selector-button {
+        opacity: 0.6;
+        cursor: not-allowed;
       }
 
       .acciones {
@@ -166,6 +241,10 @@ import { date } from '../../core/format';
         font-weight: 500;
       }
 
+      .mensaje {
+        margin-bottom: 16px;
+      }
+
       .texto-secundario {
         color: var(--color-texto-secundario);
       }
@@ -173,16 +252,32 @@ import { date } from '../../core/format';
       .tabla-scroll {
         overflow-x: auto;
       }
+
+      .btn-sm {
+        padding: 4px 10px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .btn-sm .material-symbols-outlined {
+        font-size: 18px;
+      }
     `,
   ],
 })
 export class DocumentoListComponent {
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+
+  readonly archivoInput = viewChild<ElementRef<HTMLInputElement>>('archivoInput');
 
   readonly vehiculos = signal<Vehiculo[]>([]);
   readonly documentos = signal<DocumentoVehicular[]>([]);
   readonly vehiculoId = signal<number | null>(null);
+  readonly archivo = signal<File | null>(null);
+
+  readonly cargandoVehiculos = signal(true);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
   readonly error = signal<string | null>(null);
@@ -191,41 +286,66 @@ export class DocumentoListComponent {
   readonly date = date;
 
   readonly formulario = this.fb.nonNullable.group({
-    tipo: ['', [Validators.required]],
-    numero: [''],
-    fechaEmision: [''],
+    tipo: ['', [Validators.required, Validators.maxLength(30), Validators.pattern(/\S/)]],
+    numero: ['', [Validators.required, Validators.maxLength(40), Validators.pattern(/\S/)]],
+    fechaEmision: ['', Validators.required],
     fechaVencimiento: [''],
-    archivoUrl: [''],
   });
 
   constructor() {
     this.api.getVehiculosFiltrados().subscribe({
-      next: (vehiculos) => this.vehiculos.set(vehiculos),
-      error: (err) => console.error('Error al cargar vehículos', err),
+      next: (vehiculos) => {
+        this.vehiculos.set(vehiculos);
+        this.cargandoVehiculos.set(false);
+
+        const id = Number(this.route.snapshot.queryParamMap.get('vehiculoId'));
+
+        if (vehiculos.some((v) => v.id === id)) {
+          this.vehiculoId.set(id);
+          this.cargarDocumentos(id);
+        }
+      },
+      error: () => {
+        this.cargandoVehiculos.set(false);
+        this.error.set('No se pudieron cargar los vehículos.');
+      },
     });
   }
 
   seleccionarVehiculo(evento: Event): void {
+    if (this.guardando() || this.cargando()) {
+      return;
+    }
+
     const valor = (evento.target as HTMLSelectElement).value;
     const id = valor ? Number(valor) : null;
+
     this.vehiculoId.set(id);
     this.error.set(null);
     this.exito.set(null);
     this.documentos.set([]);
+
+    this.limpiarFormulario();
+
     if (id !== null) {
       this.cargarDocumentos(id);
     }
   }
 
+  seleccionarArchivo(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    this.archivo.set(input.files?.[0] ?? null);
+  }
+
   cargarDocumentos(vehiculoId: number): void {
     this.cargando.set(true);
+
     this.api.getDocumentos(vehiculoId).subscribe({
       next: (documentos) => {
         this.documentos.set(documentos);
         this.cargando.set(false);
       },
-      error: (err) => {
-        console.error('Error al cargar documentos', err);
+      error: () => {
         this.error.set('No se pudieron cargar los documentos.');
         this.cargando.set(false);
       },
@@ -234,43 +354,124 @@ export class DocumentoListComponent {
 
   crear(): void {
     const vehiculoId = this.vehiculoId();
-    if (vehiculoId === null) {
+
+    if (vehiculoId === null || this.guardando() || this.cargando()) {
       return;
     }
+
+    this.error.set(null);
+    this.exito.set(null);
+
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
       return;
     }
 
     const valores = this.formulario.getRawValue();
+
+    if (valores.fechaVencimiento && valores.fechaVencimiento <= valores.fechaEmision) {
+      this.error.set('La fecha de vencimiento debe ser posterior a la fecha de emisión.');
+      return;
+    }
+
+    const archivo = this.archivo();
+
+    if (!archivo || archivo.size === 0) {
+      this.error.set('Debes adjuntar un archivo.');
+      return;
+    }
+
+    if (archivo.size > 5 * 1024 * 1024) {
+      this.error.set('El archivo no puede superar los 5 MB.');
+      return;
+    }
+
+    if (!/\.(pdf|jpe?g|png)$/i.test(archivo.name)) {
+      this.error.set('Solo se permiten archivos PDF, JPG o PNG.');
+      return;
+    }
+
     const body: DocumentoVehicularRequest = {
       tipo: valores.tipo.trim(),
-      numero: valores.numero.trim() || null,
-      fechaEmision: valores.fechaEmision || null,
+      numero: valores.numero.trim(),
+      fechaEmision: valores.fechaEmision,
       fechaVencimiento: valores.fechaVencimiento || null,
-      archivoUrl: valores.archivoUrl.trim() || null,
+      archivo,
     };
 
     this.guardando.set(true);
-    this.error.set(null);
-    this.exito.set(null);
 
     this.api.createDocumento(vehiculoId, body).subscribe({
       next: () => {
         this.guardando.set(false);
         this.exito.set('Documento agregado correctamente.');
-        this.formulario.reset();
+        this.limpiarFormulario();
         this.cargarDocumentos(vehiculoId);
       },
       error: (err: unknown) => {
         this.guardando.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 400) {
-          this.error.set('Datos inválidos. Revisa las fechas y el tipo de documento.');
-        } else {
-          this.error.set('No se pudo agregar el documento. Inténtalo de nuevo.');
-        }
-        console.error('Error al crear documento', err);
+
+        this.error.set(
+          this.extraerMensaje(err, 'No se pudo agregar el documento. Inténtalo de nuevo.'),
+        );
       },
     });
+  }
+
+  descargar(documento: DocumentoVehicular): void {
+    this.error.set(null);
+
+    this.api.descargarDocumento(documento.vehiculoId, documento.id).subscribe({
+      next: (respuesta) => {
+        if (!respuesta.body) {
+          this.error.set('El archivo no está disponible.');
+          return;
+        }
+
+        const disposicion = respuesta.headers.get('Content-Disposition') ?? '';
+
+        const nombre = disposicion.match(/filename="([^"]+)"/)?.[1] ?? `documento-${documento.id}`;
+
+        const url = URL.createObjectURL(respuesta.body);
+        const enlace = document.createElement('a');
+
+        enlace.href = url;
+        enlace.download = nombre;
+        enlace.click();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => {
+        this.error.set('No se pudo descargar el documento.');
+      },
+    });
+  }
+
+  private limpiarFormulario(): void {
+    this.formulario.reset();
+    this.archivo.set(null);
+
+    const input = this.archivoInput()?.nativeElement;
+
+    if (input) {
+      input.value = '';
+    }
+  }
+
+  private extraerMensaje(err: unknown, fallback: string): string {
+    if (
+      err instanceof HttpErrorResponse &&
+      err.error &&
+      typeof err.error === 'object' &&
+      'mensaje' in err.error
+    ) {
+      const mensaje = (err.error as { mensaje?: unknown }).mensaje;
+
+      if (typeof mensaje === 'string' && mensaje.trim().length > 0) {
+        return mensaje;
+      }
+    }
+
+    return fallback;
   }
 }

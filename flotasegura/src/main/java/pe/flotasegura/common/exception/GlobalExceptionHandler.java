@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
@@ -25,6 +29,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ReglaNegocioException.class)
     public ResponseEntity<ErrorResponse> manejarReglaNegocio(ReglaNegocioException ex) {
         return construir(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> manejarAccesoDenegado(
+            AccessDeniedException ex) {
+
+        return construir(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     @ExceptionHandler(CredencialesInvalidasException.class)
@@ -66,6 +77,33 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> manejarTipoParametroInvalido(MethodArgumentTypeMismatchException ex) {
         return construir(HttpStatus.BAD_REQUEST, "Parámetro inválido: " + ex.getName() + ".");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> manejarArchivoGrande(
+            MaxUploadSizeExceededException ex) {
+
+        return construir(
+                HttpStatus.valueOf(413),
+                "El archivo no puede superar los 5 MB.");
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> manejarArchivoInvalido(
+            MultipartException ex) {
+
+        return construir(
+                HttpStatus.BAD_REQUEST,
+                "No se pudo procesar el archivo adjunto.");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> manejarFormatoSolicitud(
+            HttpMediaTypeNotSupportedException ex) {
+
+        return construir(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "El formato de la solicitud no está permitido.");
     }
 
     @ExceptionHandler(Exception.class)

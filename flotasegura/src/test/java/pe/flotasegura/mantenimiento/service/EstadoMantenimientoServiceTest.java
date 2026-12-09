@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -164,5 +165,63 @@ class EstadoMantenimientoServiceTest {
     void generarAlertaDevuelveNullSiVehiculoEsNulo() {
         assertNull(service.generarAlerta(null, "MANTENIMIENTO_PROXIMO", "MEDIA", "msg"));
         verify(alertaRepository, never()).save(any());
+    }
+
+    @Test
+    void generarAlertaPermiteDocumentosDiferentesDelMismoVehiculo() {
+        when(alertaRepository.save(any(Alerta.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        Alerta primera = service.generarAlerta(
+                vehiculo, "DOCUMENTO_VENCIDO", "ALTA", "Documento #1");
+
+        Alerta segunda = service.generarAlerta(
+                vehiculo, "DOCUMENTO_VENCIDO", "ALTA", "Documento #2");
+
+        assertEquals("Documento #1", primera.getMensaje());
+        assertEquals("Documento #2", segunda.getMensaje());
+    }
+
+    @Test
+    void generarAlertaNoDuplicaDocumentoPendiente() {
+        Alerta alerta = new Alerta(
+                vehiculo, "DOCUMENTO_VENCIDO", "ALTA",
+                "Documento #1", LocalDateTime.now(FIXED_CLOCK), false);
+
+        when(alertaRepository
+                .findFirstByVehiculoIdAndTipoInAndMensajeAndAtendidaFalse(
+                        1L,
+                        List.of("DOCUMENTO_POR_VENCER", "DOCUMENTO_VENCIDO"),
+                        "Documento #1"))
+                .thenReturn(java.util.Optional.of(alerta));
+
+        assertNull(service.generarAlerta(
+                vehiculo, "DOCUMENTO_VENCIDO", "ALTA", "Documento #1"));
+
+        verify(alertaRepository, never()).save(any());
+    }
+
+    @Test
+    void generarAlertaActualizaDeMediaAAlta() {
+        Alerta alerta = new Alerta(
+                vehiculo, "DOCUMENTO_POR_VENCER", "MEDIA",
+                "Documento #1", LocalDateTime.now(FIXED_CLOCK), false);
+
+        when(alertaRepository
+                .findFirstByVehiculoIdAndTipoInAndMensajeAndAtendidaFalse(
+                        1L,
+                        List.of("DOCUMENTO_POR_VENCER", "DOCUMENTO_VENCIDO"),
+                        "Documento #1"))
+                .thenReturn(java.util.Optional.of(alerta));
+
+        when(alertaRepository.save(alerta)).thenReturn(alerta);
+
+        Alerta resultado = service.generarAlerta(
+                vehiculo, "DOCUMENTO_VENCIDO", "ALTA", "Documento #1");
+
+        assertEquals("ALTA", resultado.getNivel());
+        assertEquals("DOCUMENTO_VENCIDO", resultado.getTipo());
+
+        verify(alertaRepository).save(alerta);
     }
 }

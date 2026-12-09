@@ -7,6 +7,7 @@ import pe.flotasegura.alerta.model.Alerta;
 import pe.flotasegura.alerta.service.AlertaService;
 import pe.flotasegura.common.exception.GlobalExceptionHandler;
 import pe.flotasegura.vehiculo.model.Vehiculo;
+import pe.flotasegura.alerta.service.AlertaScheduler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +34,9 @@ class AlertaControllerTest {
 
     @Mock
     private AlertaService alertaService;
+
+    @Mock
+    private AlertaScheduler alertaScheduler;
 
     @InjectMocks
     private AlertaController alertaController;
@@ -83,5 +87,14 @@ class AlertaControllerTest {
         mockMvc.perform(patch("/api/v1/alertas/1/atender"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tipo").value("MANTENIMIENTO"));
+    }
+
+    @Test
+    void generarDevuelveCantidadDeAlertas() throws Exception {
+        when(alertaScheduler.generar()).thenReturn(2);
+
+        mockMvc.perform(post("/api/v1/alertas/generar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").value(2));
     }
 }

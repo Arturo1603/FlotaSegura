@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -76,5 +77,39 @@ class AlertaServiceTest {
 
         assertTrue(resultado.getAtendida());
         verify(alertaRepository).save(alerta);
+    }
+
+    @Test
+    void listarDevuelveTodasLasAlertas() {
+        Alerta alerta = new Alerta(
+                vehiculo(), "MANTENIMIENTO", "ALTA",
+                "Requiere mantenimiento",
+                LocalDateTime.now(), false);
+
+        when(alertaRepository.findAll())
+                .thenReturn(List.of(alerta));
+
+        assertEquals(List.of(alerta), alertaService.listar(null));
+    }
+
+    @Test
+    void listarPermiteFiltrarAlertasPendientes() {
+        when(alertaRepository.findByAtendida(false))
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), alertaService.listar(false));
+
+        verify(alertaRepository).findByAtendida(false);
+    }
+
+    @Test
+    void atenderRechazaAlertaInexistente() {
+        when(alertaRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> alertaService.atender(99L));
+
+        verify(alertaRepository, never()).save(any());
     }
 }

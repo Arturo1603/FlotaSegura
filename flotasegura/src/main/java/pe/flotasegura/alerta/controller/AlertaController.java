@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import pe.flotasegura.alerta.service.AlertaScheduler;
 
 import java.util.List;
 
@@ -29,9 +30,14 @@ import java.util.List;
 public class AlertaController {
 
     private final AlertaService alertaService;
+    private final AlertaScheduler alertaScheduler;
 
-    public AlertaController(AlertaService alertaService) {
+    public AlertaController(
+            AlertaService alertaService,
+            AlertaScheduler alertaScheduler) {
+
         this.alertaService = alertaService;
+        this.alertaScheduler = alertaScheduler;
     }
 
     @Operation(
@@ -75,5 +81,22 @@ public class AlertaController {
             @Parameter(description = "Identificador de la alerta.", example = "1")
             @PathVariable Long id) {
         return AlertaResponse.from(alertaService.atender(id));
+    }
+
+    @Operation(
+            summary = "Generar alertas de documentos",
+            description = "Ejecuta la revisión de vencimientos sin duplicar alertas pendientes."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200",
+                    description = "Revisión ejecutada correctamente."),
+            @ApiResponse(responseCode = "401",
+                    description = "Usuario no autenticado."),
+            @ApiResponse(responseCode = "403",
+                    description = "Usuario sin permisos.")
+    })
+    @PostMapping("/generar")
+    public int generar() {
+        return alertaScheduler.generar();
     }
 }

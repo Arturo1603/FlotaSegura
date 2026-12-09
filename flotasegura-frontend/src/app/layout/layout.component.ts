@@ -64,7 +64,7 @@ const MENU: MenuItem[] = [
     etiqueta: 'Repuestos',
     icono: 'inventory_2',
     ruta: '/repuestos',
-    roles: ['Administrador', 'Jefe de Flota', 'Mecánico'],
+    roles: ['Administrador', 'Jefe de Flota'],
   },
   {
     etiqueta: 'Alertas',
@@ -77,6 +77,12 @@ const MENU: MenuItem[] = [
     icono: 'home',
     ruta: '/inicio',
     roles: ['Mecánico', 'Conductor'],
+  },
+  {
+    etiqueta: 'Kilometraje',
+    icono: 'speed',
+    ruta: '/kilometraje',
+    roles: ['Conductor'],
   },
   {
     etiqueta: 'Mis reportes',
@@ -123,14 +129,20 @@ export class LayoutComponent {
 
   constructor() {
     this.actualizarTitulo();
-    this.alertService.refresh();
+
+    if (this.puedeVerAlertas()) {
+      this.alertService.refresh();
+    }
 
     this.router.events
       .pipe(filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd))
       .subscribe(() => {
         this.actualizarTitulo();
         this.sidebarAbierta.set(false);
-        this.alertService.refresh();
+
+        if (this.puedeVerAlertas()) {
+          this.alertService.refresh();
+        }
       });
   }
 
