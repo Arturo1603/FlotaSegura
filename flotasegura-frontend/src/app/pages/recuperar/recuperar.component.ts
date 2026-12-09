@@ -5,7 +5,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 
 @Component({
@@ -17,6 +17,10 @@ import { ApiService } from '../../core/api.service';
 export class RecuperarComponent {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+
+  /** Token recibido por correo (?token=...). Si existe, se muestra el formulario de nueva contraseña. */
+  readonly token = signal<string | null>(this.route.snapshot.queryParamMap.get('token'));
 
   readonly cargando = signal(false);
   readonly mensaje = signal<string | null>(null);
@@ -25,6 +29,34 @@ export class RecuperarComponent {
   readonly formulario = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
   });
+
+  readonly formularioClave = this.fb.nonNullable.group({
+    passwordNueva: ['', [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[A-Za-z])(?=.*\d).+$/)]],
+  });
+
+  restablecer(): void {
+    const token = this.token();
+    if (!token || this.formularioClave.invalid) {
+      this.formularioClave.markAllAsTouched();
+      return;
+    }
+    this.cargando.set(true);
+    this.mensaje.set(null);
+    this.error.set(null);
+    this.api.restablecer(token, this.formularioClave.getRawValue().passwordNueva).subscribe({
+      next: (respuesta) => {
+        this.cargando.set(false);
+        this.mensaje.set(respuesta.mensaje);
+        this.formularioClave.disable();
+      },
+      error: (error: unknown) => {
+        this.cargando.set(false);
+        this.error.set(error instanceof HttpErrorResponse && error.error?.mensaje
+          ? error.error.mensaje
+          : 'No se pudo restablecer la contraseña. Solicita un nuevo enlace.');
+      },
+    });
+  }
 
   recuperar(): void {
     if (this.formulario.invalid) {

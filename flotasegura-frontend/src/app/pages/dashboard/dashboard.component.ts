@@ -13,11 +13,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, forkJoin, of } from 'rxjs';
 import Chart from 'chart.js/auto';
 import { ApiService } from '../../core/api.service';
+import { currency } from '../../core/format';
 import { Dashboard, OrdenTrabajo } from '../../core/models';
 
 interface Kpi {
   etiqueta: string;
-  valor: number;
+  valor: number | string;
   icono: string;
   clase: string;
 }
@@ -39,6 +40,12 @@ const COLORES = ['#2e75b6', '#f5a623', '#16a34a', '#64748b', '#b91c1c'];
 export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   private readonly api = inject(ApiService);
   private readonly chartCanvas = viewChild<ElementRef<HTMLCanvasElement>>('chart');
+  private readonly chartTipoCanvas = viewChild<ElementRef<HTMLCanvasElement>>('chartTipo');
+
+  /** HU16: periodo de análisis (vacío = mes en curso, lo decide el backend). */
+  readonly desde = signal('');
+  readonly hasta = signal('');
+  readonly currency = currency;
 
   readonly dashboard = signal<Dashboard | null>(null);
   readonly ordenes = signal<OrdenTrabajo[]>([]);
@@ -81,7 +88,41 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     ];
   });
 
+  /** HU16: indicadores de gestión del periodo. */
+  readonly indicadores = computed<Kpi[]>(() => {
+    const datos = this.dashboard();
+    return [
+      {
+        etiqueta: 'Disponibilidad de la flota',
+        valor: `${datos?.disponibilidadFlota ?? 0} %`,
+        icono: 'local_shipping',
+        clase: 'azul',
+      },
+      {
+        etiqueta: 'Cumplimiento del preventivo',
+        valor: `${datos?.cumplimientoPreventivo ?? 0} %`,
+        icono: 'event_available',
+        clase: 'azul',
+      },
+      {
+        etiqueta: 'Costo de mantenimiento',
+        valor: currency(datos?.costoMantenimiento ?? 0),
+        icono: 'payments',
+        clase: 'ambar',
+      },
+      {
+        etiqueta: 'Tiempo promedio en taller',
+        valor: `${datos?.tiempoPromedioTallerDias ?? 0} días`,
+        icono: 'build',
+        clase: 'gris',
+      },
+    ];
+  });
+
+  readonly topCosto = computed(() => this.dashboard()?.topCostoVehiculos ?? []);
+
   private chart: Chart | null = null;
+  private chartTipo: Chart | null = null;
   private vistaLista = false;
 
   ngOnInit(): void {
@@ -96,6 +137,30 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   ngOnDestroy(): void {
     this.chart?.destroy();
     this.chart = null;
+    this.chartTipo?.destroy();
+    this.chartTipo = null;
+  }
+
+  cambiarDesde(evento: Event): void {
+    this.desde.set((evento.target as HTMLInputElement).value);
+  }
+
+  cambiarHasta(evento: Event): void {
+    this.hasta.set((evento.target as HTMLInputElement).value);
+  }
+
+  aplicarFiltro(): void {
+    if (this.desde() && this.hasta() && this.desde() > this.hasta()) {
+      this.error.set('La fecha inicial no puede ser posterior a la fecha final.');
+      return;
+    }
+    this.cargar();
+  }
+
+  limpiarFiltro(): void {
+    this.desde.set('');
+    this.hasta.set('');
+    this.cargar();
   }
 
   cargar(): void {
@@ -103,7 +168,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.error.set(null);
 
     forkJoin({
-      dashboard: this.api.dashboard(),
+      dashboard: this.api.dashboard(this.desde() || undefined, this.hasta() || undefined),
       ordenes: this.api.ordenes().pipe(catchError(() => of([] as OrdenTrabajo[]))),
     }).subscribe({
       next: ({ dashboard, ordenes }) => {
@@ -114,7 +179,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       },
       error: (error: unknown) => {
         this.cargando.set(false);
-        if (error instanceof HttpErrorResponse && error.status === 0) {
+        if (error instanceof HttpErrorResponse && error.status === 422 && error.error?.mensaje) {
+          this.error.set(error.error.mensaje);
+        } else if (error instanceof HttpErrorResponse && error.status === 0) {
           this.error.set('No se pudo conectar con el servidor. Inténtalo más tarde.');
         } else {
           this.error.set('No se pudieron cargar los indicadores del dashboard.');
@@ -127,6 +194,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!this.vistaLista) {
       return;
     }
+    this.renderizarGraficoTipo();
     const canvas = this.chartCanvas()?.nativeElement;
     if (!canvas) {
       return;
@@ -181,6 +249,34 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
             grid: { display: false },
           },
         },
+      },
+    });
+  }
+
+  /** HU16: órdenes preventivas contra correctivas abiertas en el periodo. */
+  private renderizarGraficoTipo(): void {
+    const canvas = this.chartTipoCanvas()?.nativeElement;
+    if (!canvas) {
+      return;
+    }
+    const datos = this.dashboard();
+    this.chartTipo?.destroy();
+    this.chartTipo = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: ['Preventivas', 'Correctivas'],
+        datasets: [
+          {
+            data: [datos?.ordenesPreventivas ?? 0, datos?.ordenesCorrectivas ?? 0],
+            backgroundColor: ['#2e75b6', '#f5a623'],
+            borderWidth: 0,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
       },
     });
   }

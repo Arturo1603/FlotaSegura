@@ -7,6 +7,7 @@ import pe.flotasegura.rol.repository.RolRepository;
 import pe.flotasegura.usuario.dto.UsuarioRequest;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,8 +19,11 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, RolRepository rolRepository) {
+    public UsuarioService(UsuarioRepository usuarioRepository, RolRepository rolRepository,
+                          PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
     }
@@ -37,7 +41,7 @@ public class UsuarioService {
                 request.nombres(),
                 request.apellidos(),
                 request.email(),
-                request.password(),
+                passwordEncoder.encode(request.password()),
                 request.nroLicencia(),
                 activo,
                 fechaCreacion
@@ -74,7 +78,7 @@ public class UsuarioService {
         usuario.setNombres(request.nombres());
         usuario.setApellidos(request.apellidos());
         usuario.setEmail(request.email());
-        usuario.setPasswordHash(request.password());
+        usuario.setPasswordHash(passwordEncoder.encode(request.password()));
         usuario.setNroLicencia(request.nroLicencia());
         if (request.activo() != null) {
             usuario.setActivo(request.activo());

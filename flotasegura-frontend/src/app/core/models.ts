@@ -156,12 +156,28 @@ export interface Alerta {
   atendida: boolean;
 }
 
+export interface CostoVehiculo {
+  placa: string;
+  costoTotal: number;
+  ordenes: number;
+}
+
 export interface Dashboard {
   totalVehiculos: number;
   ordenesAbiertas: number;
   alertasPendientes: number;
   fallasAbiertas: number;
   repuestosBajoStock: number;
+  /** HU16: indicadores del periodo [desde, hasta] (AAAA-MM-DD). */
+  desde: string;
+  hasta: string;
+  disponibilidadFlota: number;
+  cumplimientoPreventivo: number;
+  costoMantenimiento: number;
+  tiempoPromedioTallerDias: number;
+  ordenesPreventivas: number;
+  ordenesCorrectivas: number;
+  topCostoVehiculos: CostoVehiculo[];
 }
 
 export interface UsuarioSesion {

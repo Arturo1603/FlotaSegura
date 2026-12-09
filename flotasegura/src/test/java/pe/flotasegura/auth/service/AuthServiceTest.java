@@ -13,6 +13,11 @@ import pe.flotasegura.rol.model.Rol;
 import pe.flotasegura.usuario.dto.UsuarioResponse;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
+import pe.flotasegura.auth.dto.RestablecerPasswordRequest;
+import pe.flotasegura.security.IntentosLoginService;
+import pe.flotasegura.security.JwtService;
+import pe.flotasegura.common.exception.CuentaBloqueadaException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,6 +45,18 @@ class AuthServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private JwtService jwtService;
+
+    @Mock
+    private IntentosLoginService intentosLoginService;
+
+    @Mock
+    private RecuperacionPasswordService recuperacionPasswordService;
 
     @InjectMocks
     private AuthService authService;
@@ -51,8 +70,12 @@ class AuthServiceTest {
     @Test
     void loginDevuelveTokenYUsuarioCuandoElUsuarioEstaActivo() {
         when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(usuario(true)));
+        when(passwordEncoder.matches("FlotaSegura2026", "hash")).thenReturn(true);
+        when(jwtService.generarToken(any(), anyString(), anyString())).thenReturn("cabecera.datos.firma");
+        when(jwtService.getExpiracionSegundos()).thenReturn(3600L);
 
         LoginResponse respuesta = authService.login(new LoginRequest(EMAIL, "FlotaSegura2026"));
+        verify(intentosLoginService).registrarExito(EMAIL);
 
         assertNotNull(respuesta.token());
         assertEquals(3, respuesta.token().split("\\.").length);
@@ -72,6 +95,38 @@ class AuthServiceTest {
 
         assertThrows(CredencialesInvalidasException.class,
                 () -> authService.login(new LoginRequest(EMAIL, "FlotaSegura2026")));
+        verify(intentosLoginService).registrarFallo(EMAIL);
+    }
+
+    @Test
+    void loginLanzaExcepcionCuandoLaContrasenaEsIncorrecta() {
+        when(usuarioRepository.findByEmail(EMAIL)).thenReturn(Optional.of(usuario(true)));
+        when(passwordEncoder.matches("incorrecta", "hash")).thenReturn(false);
+
+        CredencialesInvalidasException ex = assertThrows(CredencialesInvalidasException.class,
+                () -> authService.login(new LoginRequest(EMAIL, "incorrecta")));
+
+        assertEquals("Credenciales incorrectas.", ex.getMessage());
+        verify(intentosLoginService).registrarFallo(EMAIL);
+        verify(jwtService, never()).generarToken(any(), anyString(), anyString());
+    }
+
+    @Test
+    void restablecerDelegaEnElServicioDeRecuperacion() {
+        MensajeResponse respuesta = authService.restablecer(
+                new RestablecerPasswordRequest("token-123", "NuevaClave2026"));
+
+        verify(recuperacionPasswordService).restablecer("token-123", "NuevaClave2026");
+        assertTrue(respuesta.mensaje().startsWith("Contraseña restablecida"));
+    }
+
+    @Test
+    void loginRechazaCuentaBloqueadaSinConsultarLaBaseDeDatos() {
+        doThrow(new CuentaBloqueadaException("bloqueada")).when(intentosLoginService).verificarBloqueo(EMAIL);
+
+        assertThrows(CuentaBloqueadaException.class,
+                () -> authService.login(new LoginRequest(EMAIL, "FlotaSegura2026")));
+        verify(usuarioRepository, never()).findByEmail(anyString());
     }
 
     @Test
@@ -144,16 +199,32 @@ class AuthServiceTest {
     }
 
     @Test
-    void cambiarPasswordActualizaElHashSinVerificarLaActual() {
+    void cambiarPasswordVerificaLaActualYGuardaElNuevoHash() {
         Usuario usuario = usuario(true);
         when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("ClaveActual1", "hash")).thenReturn(true);
+        when(passwordEncoder.encode("NuevaClave2026")).thenReturn("hash-nuevo");
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
 
         MensajeResponse respuesta = authService.cambiarPassword(
-                new CambioPasswordRequest(1L, "loQueSea", "NuevaClave2026"));
+                new CambioPasswordRequest(1L, "ClaveActual1", "NuevaClave2026"));
 
-        assertEquals("NuevaClave2026", usuario.getPasswordHash());
+        assertEquals("hash-nuevo", usuario.getPasswordHash());
         assertEquals("Contraseña actualizada correctamente.", respuesta.mensaje());
+    }
+
+    @Test
+    void cambiarPasswordRechazaContrasenaActualIncorrecta() {
+        Usuario usuario = usuario(true);
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("equivocada", "hash")).thenReturn(false);
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class, () -> authService.cambiarPassword(
+                new CambioPasswordRequest(1L, "equivocada", "NuevaClave2026")));
+
+        assertEquals("La contraseña actual es incorrecta.", ex.getMessage());
+        assertEquals("hash", usuario.getPasswordHash());
+        verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 
     @Test

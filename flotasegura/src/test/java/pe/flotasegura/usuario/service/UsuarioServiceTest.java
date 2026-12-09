@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -35,6 +36,9 @@ class UsuarioServiceTest {
     @Mock
     private RolRepository rolRepository;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     @InjectMocks
     private UsuarioService usuarioService;
 
@@ -48,12 +52,14 @@ class UsuarioServiceTest {
         when(rolRepository.findById(1L)).thenReturn(Optional.of(rol));
         when(usuarioRepository.existsByEmailIgnoreCase("juan@flotasegura.com")).thenReturn(false);
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+        when(passwordEncoder.encode("Secreta123")).thenReturn("$2a$10$hashBCrypt");
 
         Usuario resultado = usuarioService.registrar(request(1L, "juan@flotasegura.com", null));
 
         assertSame(rol, resultado.getRol());
         assertEquals("juan@flotasegura.com", resultado.getEmail());
-        assertEquals("Secreta123", resultado.getPasswordHash());
+        // La contraseña nunca se guarda en texto plano: se guarda el hash BCrypt.
+        assertEquals("$2a$10$hashBCrypt", resultado.getPasswordHash());
         assertTrue(resultado.getActivo());
         assertNotNull(resultado.getFechaCreacion());
     }
@@ -97,9 +103,11 @@ class UsuarioServiceTest {
         when(usuarioRepository.existsByEmailIgnoreCaseAndIdNot("juan@flotasegura.com", 1L)).thenReturn(false);
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
+        when(passwordEncoder.encode("Secreta123")).thenReturn("$2a$10$hashBCrypt");
+
         Usuario resultado = usuarioService.actualizar(1L, request(1L, "juan@flotasegura.com", false));
 
-        assertEquals("Secreta123", resultado.getPasswordHash());
+        assertEquals("$2a$10$hashBCrypt", resultado.getPasswordHash());
         assertEquals(Boolean.FALSE, resultado.getActivo());
     }
 

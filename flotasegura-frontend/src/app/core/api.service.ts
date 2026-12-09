@@ -69,8 +69,20 @@ export class ApiService {
     return this.post<MensajeResponse>('/auth/recuperar', { email });
   }
 
-  dashboard(): Observable<Dashboard> {
-    return this.get<Dashboard>('/dashboard');
+  restablecer(token: string, passwordNueva: string): Observable<MensajeResponse> {
+    return this.post<MensajeResponse>('/auth/restablecer', { token, passwordNueva });
+  }
+
+  /** HU16: sin fechas, el backend usa el mes en curso. */
+  dashboard(desde?: string, hasta?: string): Observable<Dashboard> {
+    const params: Record<string, string> = {};
+    if (desde) {
+      params['desde'] = desde;
+    }
+    if (hasta) {
+      params['hasta'] = hasta;
+    }
+    return this.get<Dashboard>('/dashboard', params);
   }
 
   alertas(atendida?: boolean): Observable<Alerta[]> {
