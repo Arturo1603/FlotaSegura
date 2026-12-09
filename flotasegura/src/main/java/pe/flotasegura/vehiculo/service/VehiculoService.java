@@ -60,9 +60,7 @@ public class VehiculoService {
             throw new ReglaNegocioException("Ya existe un vehículo con la placa indicada.");
         }
         Usuario conductor = resolverConductor(request.conductorId());
-        String estado = (request.estado() == null || request.estado().isBlank())
-                ? "ACTIVO"
-                : request.estado();
+        String estado = "ACTIVO";
         Vehiculo vehiculo = new Vehiculo(
                 conductor,
                 request.placa(),
@@ -212,8 +210,15 @@ public class VehiculoService {
         if (conductorId == null) {
             return null;
         }
-        return usuarioRepository.findById(conductorId)
+        Usuario conductor = usuarioRepository.findById(conductorId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe un usuario con el ID " + conductorId + "."));
+
+        if (!"Conductor".equalsIgnoreCase(conductor.getRol().getNombre())) {
+            throw new ReglaNegocioException(
+                    "El usuario seleccionado no tiene el rol de conductor.");
+        }
+
+        return conductor;
     }
 }

@@ -18,12 +18,15 @@ import pe.flotasegura.vehiculo.repository.LecturaKilometrajeRepository;
 import pe.flotasegura.vehiculo.repository.VehiculoRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.util.List;
 import java.util.Optional;
 
@@ -242,5 +245,80 @@ class VehiculoServiceTest {
         assertEquals("El vehículo ABC-123 está bloqueado por mantenimiento vencido y no puede asignarse a ruta.",
                 ex.getMessage());
         verify(vehiculoRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarRechazaUsuarioQueNoEsConductor() {
+        Rol rol = new Rol("Mecánico", "Mecánicos");
+
+        Usuario usuario = new Usuario(
+                rol,
+                "Juan",
+                "Pérez",
+                "juan@flotasegura.com",
+                "hash",
+                "Q1",
+                true,
+                LocalDateTime.now()
+        );
+
+        when(vehiculoRepository.existsByPlacaIgnoreCase("ABC-123")).thenReturn(false);
+
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(usuario));
+
+        assertThrows(ReglaNegocioException.class, () -> vehiculoService.registrar(
+                request(5L, "ABC-123", null))
+        );
+
+        verify(vehiculoRepository, never()).save(any(Vehiculo.class));
+    }
+
+    @Test
+    void registrarSiempreAsignaEstadoActivo() {
+        when(vehiculoRepository.existsByPlacaIgnoreCase("ABC-123")).thenReturn(false);
+
+        when(vehiculoRepository.save(any(Vehiculo.class))).thenAnswer(i -> i.getArgument(0));
+
+        when(planMantenimientoRepository
+                .findActivosParaTipoVehiculo("CAMIONETA"))
+                .thenReturn(List.of());
+
+        Vehiculo resultado = vehiculoService.registrar(
+                request(null, "ABC-123", "BLOQUEADO")
+        );
+
+        assertEquals("ACTIVO", resultado.getEstado());
+    }
+
+    @Test
+    void rechazaAnioFuturo() {
+        VehiculoRequest request = new VehiculoRequest(
+                null,
+                "ABC-123",
+                "Toyota",
+                "Hilux",
+                Year.now().getValue() + 1,
+                "CAMIONETA",
+                15000,
+                null
+        );
+
+        assertFalse(request.isAnioValido());
+    }
+
+    @Test
+    void aceptaAnioActual() {
+        VehiculoRequest request = new VehiculoRequest(
+                null,
+                "ABC-123",
+                "Toyota",
+                "Hilux",
+                Year.now().getValue(),
+                "CAMIONETA",
+                15000,
+                null
+        );
+
+        assertTrue(request.isAnioValido());
     }
 }

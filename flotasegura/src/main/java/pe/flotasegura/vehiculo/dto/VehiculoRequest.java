@@ -1,10 +1,10 @@
 package pe.flotasegura.vehiculo.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
+
+import java.time.Year;
 
 public record VehiculoRequest(
         @Schema(description = "Identificador del conductor asignado; puede ser nulo.", example = "1")
@@ -37,4 +37,9 @@ public record VehiculoRequest(
         @Size(max = 20)
         String estado
 ) {
+        @JsonIgnore
+        @AssertTrue(message = "El año de fabricación no puede ser mayor al año actual.")
+        public boolean isAnioValido() {
+                return anio == null || anio <= Year.now().getValue();
+        }
 }
