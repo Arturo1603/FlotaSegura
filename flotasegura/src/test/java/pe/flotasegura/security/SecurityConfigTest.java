@@ -15,6 +15,9 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import pe.flotasegura.documento.controller.VehiculoDocumentoController;
 import pe.flotasegura.documento.service.DocumentoVehicularService;
+import pe.flotasegura.alerta.controller.AlertaController;
+import pe.flotasegura.alerta.service.AlertaService;
+import pe.flotasegura.alerta.service.AlertaScheduler;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -74,6 +77,24 @@ class SecurityConfigTest {
                 DocumentoVehicularService documentoVehicularService) {
 
             return new VehiculoDocumentoController(documentoVehicularService);
+        }
+
+        @Bean
+        AlertaService alertaService() {
+            return mock(AlertaService.class);
+        }
+
+        @Bean
+        AlertaScheduler alertaScheduler() {
+            return mock(AlertaScheduler.class);
+        }
+
+        @Bean
+        AlertaController alertaController(
+                AlertaService alertaService,
+                AlertaScheduler alertaScheduler) {
+
+            return new AlertaController(alertaService, alertaScheduler);
         }
     }
 
@@ -217,6 +238,33 @@ class SecurityConfigTest {
 
             mvc.perform(get("/api/v1/vehiculos/1/documentos")
                             .header("Authorization", "Bearer " + tokenAdministrador))
+                    .andExpect(status().isOk());
+
+            mvc.perform(post("/api/v1/alertas/generar"))
+                    .andExpect(status().isUnauthorized());
+
+            mvc.perform(post("/api/v1/alertas/generar")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(post("/api/v1/alertas/generar")
+                            .header("Authorization", "Bearer " + tokenMecanico))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(post("/api/v1/alertas/generar")
+                            .header("Authorization", "Bearer " + tokenJefe))
+                    .andExpect(status().isOk());
+
+            mvc.perform(post("/api/v1/alertas/generar")
+                            .header("Authorization", "Bearer " + tokenAdministrador))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/alertas")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/alertas")
+                            .header("Authorization", "Bearer " + tokenMecanico))
                     .andExpect(status().isOk());
         }
     }

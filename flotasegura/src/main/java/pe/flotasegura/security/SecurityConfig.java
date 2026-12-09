@@ -94,6 +94,10 @@ public class SecurityConfig {
                                 "/api/v1/vehiculos/*/documentos",
                                 "/api/v1/vehiculos/*/documentos/**")
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/alertas/generar")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers("/api/v1/alertas", "/api/v1/alertas/**")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Mecánico")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

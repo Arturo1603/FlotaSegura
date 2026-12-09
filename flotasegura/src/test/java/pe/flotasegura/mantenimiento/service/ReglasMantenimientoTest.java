@@ -115,4 +115,31 @@ class ReglasMantenimientoTest {
         assertFalse(ReglasMantenimiento.transicionValida("ABIERTA", null));
         assertTrue(ReglasMantenimiento.transicionValida("abierta", "en_proceso"));
     }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2026-12-08, VENCIDO",
+            "2026-12-09, PROXIMO",
+            "2026-12-10, PROXIMO",
+            "2027-01-08, PROXIMO",
+            "2027-01-09, PENDIENTE"
+    })
+    void clasificarDocumentoEvaluaFechasLimite(
+            LocalDate vencimiento, String esperado) {
+
+        assertEquals(
+                esperado,
+                ReglasMantenimiento.clasificarDocumento(
+                        vencimiento, LocalDate.of(2026, 12, 9))
+        );
+    }
+
+    @Test
+    void clasificarDocumentoSinVencimiento() {
+        assertEquals(
+                "PENDIENTE",
+                ReglasMantenimiento.clasificarDocumento(
+                        null, LocalDate.of(2026, 12, 9))
+        );
+    }
 }

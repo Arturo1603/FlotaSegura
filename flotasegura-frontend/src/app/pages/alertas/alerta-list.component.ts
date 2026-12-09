@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from '../../core/api.service';
 import { Alerta } from '../../core/models';
 import { dateTime } from '../../core/format';
+import { AlertService } from '../../core/alert.service';
 
 @Component({
   selector: 'app-alerta-list',
@@ -30,7 +31,9 @@ import { dateTime } from '../../core/format';
       } @else if (alertas().length === 0) {
         <div class="empty-state">
           <span class="material-symbols-outlined">notifications_off</span>
-          <p>{{ soloPendientes() ? 'No hay alertas pendientes.' : 'No hay alertas registradas.' }}</p>
+          <p>
+            {{ soloPendientes() ? 'No hay alertas pendientes.' : 'No hay alertas registradas.' }}
+          </p>
         </div>
       } @else {
         <div class="tabla-scroll">
@@ -138,6 +141,7 @@ import { dateTime } from '../../core/format';
 })
 export class AlertaListComponent {
   private readonly api = inject(ApiService);
+  private readonly alertService = inject(AlertService);
 
   readonly alertas = signal<Alerta[]>([]);
   readonly soloPendientes = signal(true);
@@ -176,16 +180,20 @@ export class AlertaListComponent {
   atender(alerta: Alerta): void {
     this.atendiendo.set(alerta.id);
     this.error.set(null);
+
     this.api.atenderAlerta(alerta.id).subscribe({
       next: () => {
         this.atendiendo.set(null);
         this.cargarAlertas();
+        this.alertService.refresh();
       },
       error: (err: unknown) => {
         this.atendiendo.set(null);
+
         if (err instanceof HttpErrorResponse) {
           this.error.set('No se pudo atender la alerta. Inténtalo de nuevo.');
         }
+
         console.error('Error al atender alerta', err);
       },
     });

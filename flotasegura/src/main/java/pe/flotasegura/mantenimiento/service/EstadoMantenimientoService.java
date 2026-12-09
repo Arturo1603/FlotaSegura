@@ -109,14 +109,48 @@ public class EstadoMantenimientoService {
     }
 
     @Transactional
-    public Alerta generarAlerta(Vehiculo vehiculo, String tipo, String nivel, String mensaje) {
+    public Alerta generarAlerta(
+            Vehiculo vehiculo, String tipo,
+            String nivel, String mensaje) {
+
         if (vehiculo == null || vehiculo.getId() == null) {
             return null;
         }
-        if (alertaRepository.existsByVehiculoIdAndTipoAndAtendidaFalse(vehiculo.getId(), tipo)) {
+
+        String mensajeRecortado = recortarMensaje(mensaje);
+
+        if ("DOCUMENTO_POR_VENCER".equals(tipo)
+                || "DOCUMENTO_VENCIDO".equals(tipo)) {
+
+            var pendiente = alertaRepository
+                    .findFirstByVehiculoIdAndTipoInAndMensajeAndAtendidaFalse(
+                            vehiculo.getId(),
+                            List.of("DOCUMENTO_POR_VENCER", "DOCUMENTO_VENCIDO"),
+                            mensajeRecortado
+                    );
+
+            if (pendiente.isPresent()) {
+                Alerta alerta = pendiente.get();
+
+                if ("DOCUMENTO_VENCIDO".equals(tipo)
+                        && "DOCUMENTO_POR_VENCER".equals(alerta.getTipo())) {
+
+                    alerta.setTipo(tipo);
+                    alerta.setNivel(nivel);
+                    alerta.setFechaGeneracion(LocalDateTime.now(clock));
+
+                    return alertaRepository.save(alerta);
+                }
+
+                return null;
+            }
+
+        } else if (alertaRepository
+                .existsByVehiculoIdAndTipoAndAtendidaFalse(
+                        vehiculo.getId(), tipo)) {
             return null;
         }
-        String mensajeRecortado = recortarMensaje(mensaje);
+
         Alerta alerta = new Alerta(
                 vehiculo,
                 tipo,
@@ -125,6 +159,7 @@ public class EstadoMantenimientoService {
                 LocalDateTime.now(clock),
                 Boolean.FALSE
         );
+
         return alertaRepository.save(alerta);
     }
 
