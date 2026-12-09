@@ -64,7 +64,8 @@ public class SecurityConfig {
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/recuperar").permitAll()
+                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/recuperar",
+                                "/api/v1/auth/restablecer").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/usuarios/**", "/api/v1/roles/**")
                         .hasAuthority(ROL_ADMINISTRADOR)

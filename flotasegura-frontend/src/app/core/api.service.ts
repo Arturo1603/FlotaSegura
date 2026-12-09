@@ -69,6 +69,10 @@ export class ApiService {
     return this.post<MensajeResponse>('/auth/recuperar', { email });
   }
 
+  restablecer(token: string, passwordNueva: string): Observable<MensajeResponse> {
+    return this.post<MensajeResponse>('/auth/restablecer', { token, passwordNueva });
+  }
+
   dashboard(): Observable<Dashboard> {
     return this.get<Dashboard>('/dashboard');
   }

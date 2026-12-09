@@ -15,6 +15,7 @@ import pe.flotasegura.usuario.repository.UsuarioRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pe.flotasegura.auth.dto.RestablecerPasswordRequest;
 import pe.flotasegura.security.IntentosLoginService;
 import pe.flotasegura.security.JwtService;
 
@@ -29,11 +30,14 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final IntentosLoginService intentosLoginService;
+    private final RecuperacionPasswordService recuperacionPasswordService;
 
     public AuthService(UsuarioRepository usuarioRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       IntentosLoginService intentosLoginService) {
+                       IntentosLoginService intentosLoginService,
+                       RecuperacionPasswordService recuperacionPasswordService) {
+        this.recuperacionPasswordService = recuperacionPasswordService;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -61,9 +65,17 @@ public class AuthService {
                 LoginResponse.UsuarioSesion.from(usuario));
     }
 
+    /** HU03: siempre responde el mismo mensaje para no revelar qué correos existen. */
     @Transactional(readOnly = true)
     public MensajeResponse recuperar(RecuperarPasswordRequest request) {
+        recuperacionPasswordService.solicitar(request.email());
         return new MensajeResponse(MENSAJE_RECUPERACION);
+    }
+
+    @Transactional
+    public MensajeResponse restablecer(RestablecerPasswordRequest request) {
+        recuperacionPasswordService.restablecer(request.token(), request.passwordNueva());
+        return new MensajeResponse("Contraseña restablecida correctamente. Ya puedes iniciar sesión.");
     }
 
     @Transactional(readOnly = true)

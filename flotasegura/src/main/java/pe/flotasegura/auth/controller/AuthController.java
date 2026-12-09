@@ -6,6 +6,7 @@ import pe.flotasegura.auth.dto.LoginResponse;
 import pe.flotasegura.auth.dto.MensajeResponse;
 import pe.flotasegura.auth.dto.PerfilRequest;
 import pe.flotasegura.auth.dto.RecuperarPasswordRequest;
+import pe.flotasegura.auth.dto.RestablecerPasswordRequest;
 import pe.flotasegura.auth.service.AuthService;
 import pe.flotasegura.usuario.dto.UsuarioResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -58,6 +59,15 @@ public class AuthController {
     @PostMapping("/recuperar")
     public MensajeResponse recuperar(@Valid @RequestBody RecuperarPasswordRequest request) {
         return authService.recuperar(request);
+    }
+
+    @Operation(
+            summary = "Restablecer contraseña",
+            description = "Cambia la contraseña usando el token recibido por correo (válido 30 minutos, un solo uso)."
+    )
+    @PostMapping("/restablecer")
+    public MensajeResponse restablecer(@Valid @RequestBody RestablecerPasswordRequest request) {
+        return authService.restablecer(request);
     }
 
     @Operation(

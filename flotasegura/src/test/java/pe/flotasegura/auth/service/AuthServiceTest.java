@@ -13,6 +13,7 @@ import pe.flotasegura.rol.model.Rol;
 import pe.flotasegura.usuario.dto.UsuarioResponse;
 import pe.flotasegura.usuario.model.Usuario;
 import pe.flotasegura.usuario.repository.UsuarioRepository;
+import pe.flotasegura.auth.dto.RestablecerPasswordRequest;
 import pe.flotasegura.security.IntentosLoginService;
 import pe.flotasegura.security.JwtService;
 import pe.flotasegura.common.exception.CuentaBloqueadaException;
@@ -53,6 +54,9 @@ class AuthServiceTest {
 
     @Mock
     private IntentosLoginService intentosLoginService;
+
+    @Mock
+    private RecuperacionPasswordService recuperacionPasswordService;
 
     @InjectMocks
     private AuthService authService;
@@ -105,6 +109,15 @@ class AuthServiceTest {
         assertEquals("Credenciales incorrectas.", ex.getMessage());
         verify(intentosLoginService).registrarFallo(EMAIL);
         verify(jwtService, never()).generarToken(any(), anyString(), anyString());
+    }
+
+    @Test
+    void restablecerDelegaEnElServicioDeRecuperacion() {
+        MensajeResponse respuesta = authService.restablecer(
+                new RestablecerPasswordRequest("token-123", "NuevaClave2026"));
+
+        verify(recuperacionPasswordService).restablecer("token-123", "NuevaClave2026");
+        assertTrue(respuesta.mensaje().startsWith("Contraseña restablecida"));
     }
 
     @Test
