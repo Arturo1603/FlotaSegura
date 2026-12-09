@@ -150,6 +150,7 @@ export interface Repuesto {
   stockActual: number;
   stockMinimo: number;
   costoUnitario: number;
+  stockBajo: boolean;
 }
 
 export interface MovimientoInventario {

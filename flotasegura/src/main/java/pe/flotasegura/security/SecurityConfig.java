@@ -98,6 +98,10 @@ public class SecurityConfig {
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
                         .requestMatchers("/api/v1/alertas", "/api/v1/alertas/**")
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Mecánico")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/repuestos")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Mecánico")
+                        .requestMatchers("/api/v1/repuestos", "/api/v1/repuestos/**")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

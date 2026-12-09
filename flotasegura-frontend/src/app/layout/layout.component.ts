@@ -64,7 +64,7 @@ const MENU: MenuItem[] = [
     etiqueta: 'Repuestos',
     icono: 'inventory_2',
     ruta: '/repuestos',
-    roles: ['Administrador', 'Jefe de Flota', 'Mecánico'],
+    roles: ['Administrador', 'Jefe de Flota'],
   },
   {
     etiqueta: 'Alertas',

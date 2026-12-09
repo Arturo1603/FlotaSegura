@@ -7,6 +7,7 @@ import pe.flotasegura.repuesto.dto.RepuestoResponse;
 import pe.flotasegura.repuesto.model.MovimientoInventario;
 import pe.flotasegura.repuesto.model.Repuesto;
 import pe.flotasegura.repuesto.service.RepuestoService;
+import pe.flotasegura.security.JwtService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.Authentication;
 
 import java.util.List;
 
@@ -116,9 +118,19 @@ public class RepuestoController {
     public MovimientoInventarioResponse registrarMovimiento(
             @Parameter(description = "Identificador del repuesto.", example = "1")
             @PathVariable Long id,
-            @Valid @RequestBody MovimientoInventarioRequest request) {
-        MovimientoInventario movimiento = repuestoService.registrarMovimiento(id, request);
-        return MovimientoInventarioResponse.from(movimiento);
+            @Valid @RequestBody MovimientoInventarioRequest request,
+            Authentication autenticacion) {
+
+        JwtService.JwtClaims claims =
+                (JwtService.JwtClaims) autenticacion.getPrincipal();
+
+        MovimientoInventario movimiento =
+                repuestoService.registrarMovimiento(
+                        id, claims.usuarioId(), request);
+
+        return MovimientoInventarioResponse.from(
+                movimiento,
+                movimiento.getRepuesto().getStockActual());
     }
 
     @Operation(

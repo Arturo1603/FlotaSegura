@@ -18,6 +18,8 @@ import pe.flotasegura.documento.service.DocumentoVehicularService;
 import pe.flotasegura.alerta.controller.AlertaController;
 import pe.flotasegura.alerta.service.AlertaService;
 import pe.flotasegura.alerta.service.AlertaScheduler;
+import pe.flotasegura.repuesto.controller.RepuestoController;
+import pe.flotasegura.repuesto.service.RepuestoService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -95,6 +97,18 @@ class SecurityConfigTest {
                 AlertaScheduler alertaScheduler) {
 
             return new AlertaController(alertaService, alertaScheduler);
+        }
+
+        @Bean
+        RepuestoService repuestoService() {
+            return mock(RepuestoService.class);
+        }
+
+        @Bean
+        RepuestoController repuestoController(
+                RepuestoService repuestoService) {
+
+            return new RepuestoController(repuestoService);
         }
     }
 
@@ -266,6 +280,29 @@ class SecurityConfigTest {
             mvc.perform(get("/api/v1/alertas")
                             .header("Authorization", "Bearer " + tokenMecanico))
                     .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/repuestos"))
+                    .andExpect(status().isUnauthorized());
+
+            mvc.perform(get("/api/v1/repuestos")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/repuestos")
+                            .header("Authorization", "Bearer " + tokenJefe))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/repuestos")
+                            .header("Authorization", "Bearer " + tokenMecanico))
+                    .andExpect(status().isOk());
+
+            mvc.perform(post("/api/v1/repuestos/1/movimientos")
+                            .header("Authorization", "Bearer " + tokenMecanico))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(post("/api/v1/repuestos/1/movimientos")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
         }
     }
 }

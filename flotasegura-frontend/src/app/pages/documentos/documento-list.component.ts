@@ -196,6 +196,36 @@ import { date } from '../../core/format';
         border-radius: var(--radio-control);
       }
 
+      input[type='file'] {
+        width: 100%;
+        min-width: 0;
+        padding: 6px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      input[type='file']::file-selector-button {
+        background: var(--color-primario);
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 12px;
+        margin-right: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.2s ease;
+      }
+
+      input[type='file']::file-selector-button:hover {
+        background: #205a91;
+      }
+
+      input[type='file']:disabled::file-selector-button {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
       .acciones {
         display: flex;
         align-items: flex-end;

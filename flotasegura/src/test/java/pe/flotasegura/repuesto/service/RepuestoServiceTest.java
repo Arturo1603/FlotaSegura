@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import pe.flotasegura.repuesto.dto.RepuestoResponse;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,6 +30,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @ExtendWith(MockitoExtension.class)
 class RepuestoServiceTest {
@@ -130,7 +133,7 @@ class RepuestoServiceTest {
                 .thenAnswer(i -> i.getArgument(0));
 
         MovimientoInventario movimiento = repuestoService.registrarMovimiento(
-                1L, new MovimientoInventarioRequest(2L, "ENTRADA", 10, "Compra"));
+                1L, 2L, new MovimientoInventarioRequest( "ENTRADA", 10, "Compra"));
 
         assertEquals(30, repuesto.getStockActual());
         assertEquals("ENTRADA", movimiento.getTipo());
@@ -148,7 +151,7 @@ class RepuestoServiceTest {
                 .thenAnswer(i -> i.getArgument(0));
 
         MovimientoInventario movimiento = repuestoService.registrarMovimiento(
-                1L, new MovimientoInventarioRequest(2L, "SALIDA", 5, "Consumo"));
+                1L, 2L, new MovimientoInventarioRequest( "SALIDA", 5, "Consumo"));
 
         assertEquals(15, repuesto.getStockActual());
         assertEquals("SALIDA", movimiento.getTipo());
@@ -162,7 +165,11 @@ class RepuestoServiceTest {
         when(usuarioRepository.findById(2L)).thenReturn(Optional.of(usuario));
 
         assertThrows(ReglaNegocioException.class, () -> repuestoService.registrarMovimiento(
-                1L, new MovimientoInventarioRequest(2L, "SALIDA", 10, "Consumo")));
+                1L, 2L, new MovimientoInventarioRequest( "SALIDA", 10, "Consumo")));
+
+        assertEquals(3, repuesto.getStockActual());
+
+        verify(repuestoRepository, never()).save(any(Repuesto.class));
 
         verify(movimientoInventarioRepository, never()).save(any(MovimientoInventario.class));
     }
@@ -175,8 +182,80 @@ class RepuestoServiceTest {
         when(usuarioRepository.findById(2L)).thenReturn(Optional.of(usuario));
 
         assertThrows(ReglaNegocioException.class, () -> repuestoService.registrarMovimiento(
-                1L, new MovimientoInventarioRequest(2L, "OTRO", 1, "x")));
+                1L, 2L, new MovimientoInventarioRequest( "OTRO", 1, "x")));
 
         verify(movimientoInventarioRepository, never()).save(any(MovimientoInventario.class));
+    }
+    @Test
+    void salidaGeneraAlertaCuandoElStockQuedaDebajoDelMinimo() {
+        Repuesto repuesto = repuesto(10);
+
+        when(repuestoRepository.findById(1L))
+                .thenReturn(Optional.of(repuesto));
+
+        when(usuarioRepository.findById(2L))
+                .thenReturn(Optional.of(usuario()));
+
+        when(movimientoInventarioRepository.save(any()))
+                .thenAnswer(i -> i.getArgument(0));
+
+        repuestoService.registrarMovimiento(
+                1L, 2L,
+                new MovimientoInventarioRequest(
+                        "SALIDA", 6, "Consumo"));
+
+        assertEquals(4, repuesto.getStockActual());
+        assertTrue(RepuestoResponse.from(repuesto).stockBajo());
+    }
+
+    @Test
+    void stockIgualAlMinimoNoGeneraAlerta() {
+        Repuesto repuesto = repuesto(5);
+
+        assertFalse(RepuestoResponse.from(repuesto).stockBajo());
+    }
+
+    @Test
+    void entradaEliminaLaAlertaAlRecuperarElStock() {
+        Repuesto repuesto = repuesto(3);
+
+        when(repuestoRepository.findById(1L))
+                .thenReturn(Optional.of(repuesto));
+
+        when(usuarioRepository.findById(2L))
+                .thenReturn(Optional.of(usuario()));
+
+        when(movimientoInventarioRepository.save(any()))
+                .thenAnswer(i -> i.getArgument(0));
+
+        assertTrue(RepuestoResponse.from(repuesto).stockBajo());
+
+        repuestoService.registrarMovimiento(
+                1L, 2L,
+                new MovimientoInventarioRequest(
+                        "ENTRADA", 10, "Reposición"));
+
+        assertEquals(13, repuesto.getStockActual());
+        assertFalse(RepuestoResponse.from(repuesto).stockBajo());
+    }
+
+    @Test
+    void actualizarConservaElStockActual() {
+        Repuesto repuesto = repuesto(20);
+
+        when(repuestoRepository.findById(1L))
+                .thenReturn(Optional.of(repuesto));
+
+        when(repuestoRepository.save(repuesto))
+                .thenReturn(repuesto);
+
+        RepuestoRequest request = new RepuestoRequest(
+                "FIL-001", "Filtro actualizado", "UND",
+                100, 5, new BigDecimal("35.50"));
+
+        Repuesto resultado = repuestoService.actualizar(1L, request);
+
+        assertEquals(20, resultado.getStockActual());
+        assertEquals("Filtro actualizado", resultado.getNombre());
     }
 }

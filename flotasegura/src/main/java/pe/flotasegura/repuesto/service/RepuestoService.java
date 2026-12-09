@@ -70,7 +70,6 @@ public class RepuestoService {
         repuesto.setCodigo(request.codigo());
         repuesto.setNombre(request.nombre());
         repuesto.setUnidadMedida(request.unidadMedida());
-        repuesto.setStockActual(request.stockActual());
         repuesto.setStockMinimo(request.stockMinimo());
         repuesto.setCostoUnitario(request.costoUnitario());
         return repuestoRepository.save(repuesto);
@@ -83,24 +82,39 @@ public class RepuestoService {
     }
 
     @Transactional
-    public MovimientoInventario registrarMovimiento(Long repuestoId, MovimientoInventarioRequest request) {
+    public MovimientoInventario registrarMovimiento(
+            Long repuestoId,
+            Long usuarioId,
+            MovimientoInventarioRequest request) {
+
         Repuesto repuesto = buscarPorId(repuestoId);
-        Usuario usuario = usuarioRepository.findById(request.usuarioId())
+
+        Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
-                        "No existe un usuario con el ID " + request.usuarioId() + "."));
+                        "No existe un usuario con el ID " + usuarioId + "."));
+
         String tipo = request.tipo().toUpperCase();
+
         if (!tipo.equals("ENTRADA") && !tipo.equals("SALIDA")) {
-            throw new ReglaNegocioException("El tipo de movimiento debe ser ENTRADA o SALIDA.");
+            throw new ReglaNegocioException(
+                    "El tipo de movimiento debe ser ENTRADA o SALIDA.");
         }
+
         if (tipo.equals("SALIDA")) {
             if (repuesto.getStockActual() < request.cantidad()) {
-                throw new ReglaNegocioException("El stock actual es insuficiente para realizar la salida.");
+                throw new ReglaNegocioException(
+                        "El stock actual es insuficiente para realizar la salida.");
             }
-            repuesto.setStockActual(repuesto.getStockActual() - request.cantidad());
+
+            repuesto.setStockActual(
+                    repuesto.getStockActual() - request.cantidad());
         } else {
-            repuesto.setStockActual(repuesto.getStockActual() + request.cantidad());
+            repuesto.setStockActual(
+                    repuesto.getStockActual() + request.cantidad());
         }
+
         repuestoRepository.save(repuesto);
+
         MovimientoInventario movimiento = new MovimientoInventario(
                 repuesto,
                 usuario,
@@ -109,6 +123,7 @@ public class RepuestoService {
                 request.motivo(),
                 LocalDateTime.now()
         );
+
         return movimientoInventarioRepository.save(movimiento);
     }
 

@@ -143,14 +143,14 @@ export const routes: Routes = [
       },
       {
         path: 'repuestos',
-        data: { title: 'Repuestos', roles: ROLES_MANTENIMIENTO },
+        data: { title: 'Repuestos', roles: ROLES_GESTION },
         canActivate: [roleGuard],
         loadComponent: () =>
           import('./repuesto/repuesto-list.component').then((m) => m.RepListComponent),
       },
       {
         path: 'repuestos/nuevo',
-        data: { title: 'Nuevo repuesto', roles: ROLES_MANTENIMIENTO },
+        data: { title: 'Nuevo repuesto', roles: ROLES_GESTION },
         canActivate: [roleGuard],
         loadComponent: () =>
           import('./repuesto/formulario-repuesto.component').then(
@@ -159,14 +159,14 @@ export const routes: Routes = [
       },
       {
         path: 'repuestos/:id/kardex',
-        data: { title: 'Kardex', roles: ROLES_MANTENIMIENTO },
+        data: { title: 'Kardex', roles: ROLES_GESTION },
         canActivate: [roleGuard],
         loadComponent: () =>
           import('./repuesto/kardex-repuesto.component').then((m) => m.KardexRepuestoComponent),
       },
       {
         path: 'repuestos/:id/movimientos',
-        data: { title: 'Movimientos', roles: ROLES_MANTENIMIENTO },
+        data: { title: 'Movimientos', roles: ROLES_GESTION },
         canActivate: [roleGuard],
         loadComponent: () =>
           import('./repuesto/movimientos-repuesto.component').then(
