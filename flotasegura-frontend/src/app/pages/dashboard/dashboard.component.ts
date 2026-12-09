@@ -21,6 +21,12 @@ interface Kpi {
   valor: number | string;
   icono: string;
   clase: string;
+  /** HU16: aclara los indicadores que no dependen del periodo. */
+  nota?: string;
+}
+
+function porcentaje(valor: number | null | undefined): string {
+  return valor === null || valor === undefined ? 'Sin datos' : `${valor} %`;
 }
 
 const ESTADOS_BASE = ['ABIERTA', 'EN_PROCESO', 'CERRADA'];
@@ -60,15 +66,16 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         valor: datos?.totalVehiculos ?? 0,
         icono: 'directions_car',
         clase: 'azul',
+        nota: 'Estado actual',
       },
       {
-        etiqueta: 'Órdenes abiertas',
+        etiqueta: 'Órdenes pendientes',
         valor: datos?.ordenesAbiertas ?? 0,
         icono: 'assignment',
         clase: 'ambar',
       },
       {
-        etiqueta: 'Alertas pendientes',
+        etiqueta: 'Alertas sin atender',
         valor: datos?.alertasPendientes ?? 0,
         icono: 'notifications_active',
         clase: 'rojo',
@@ -84,6 +91,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         valor: datos?.repuestosBajoStock ?? 0,
         icono: 'inventory_2',
         clase: 'gris',
+        nota: 'Estado actual',
       },
     ];
   });
@@ -94,13 +102,13 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return [
       {
         etiqueta: 'Disponibilidad de la flota',
-        valor: `${datos?.disponibilidadFlota ?? 0} %`,
+        valor: porcentaje(datos?.disponibilidadFlota),
         icono: 'local_shipping',
         clase: 'azul',
       },
       {
         etiqueta: 'Cumplimiento del preventivo',
-        valor: `${datos?.cumplimientoPreventivo ?? 0} %`,
+        valor: porcentaje(datos?.cumplimientoPreventivo),
         icono: 'event_available',
         clase: 'azul',
       },
@@ -119,7 +127,19 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     ];
   });
 
-  readonly topCosto = computed(() => this.dashboard()?.topCostoVehiculos ?? []);
+  readonly topCosto = computed(() => this.dashboard()?.topCostoPorKm ?? []);
+
+  /** HU16: el gráfico por estado solo cuenta las órdenes abiertas dentro del periodo. */
+  readonly ordenesPeriodo = computed(() => {
+    const datos = this.dashboard();
+    if (!datos) {
+      return [];
+    }
+    return this.ordenes().filter((orden) => {
+      const dia = orden.fechaApertura?.slice(0, 10);
+      return !!dia && dia >= datos.desde && dia <= datos.hasta;
+    });
+  });
 
   private chart: Chart | null = null;
   private chartTipo: Chart | null = null;
@@ -200,7 +220,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
 
-    const ordenes = this.ordenes();
+    const ordenes = this.ordenesPeriodo();
     const estados = [...ESTADOS_BASE];
     for (const orden of ordenes) {
       if (!estados.includes(orden.estado)) {

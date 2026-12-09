@@ -28,9 +28,10 @@ public class DashboardController {
 
     @Operation(
             summary = "Obtener indicadores del dashboard",
-            description = "Devuelve los conteos actuales de la flota y, para el periodo indicado (por defecto el mes en curso), "
-                    + "la disponibilidad, el cumplimiento del preventivo, el costo de mantenimiento, el tiempo promedio "
-                    + "en taller, las órdenes preventivas y correctivas, y los 5 vehículos con mayor costo."
+            description = "Calcula los indicadores del periodo indicado (por defecto, el mes en curso): órdenes, alertas "
+                    + "y fallas pendientes, disponibilidad, cumplimiento del preventivo, costo de mantenimiento, "
+                    + "tiempo promedio en taller, órdenes preventivas y correctivas, y los 5 vehículos con mayor "
+                    + "costo por km. El total de vehículos y los repuestos bajo stock reflejan el estado actual."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Indicadores del dashboard."),

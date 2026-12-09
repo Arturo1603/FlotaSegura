@@ -125,6 +125,11 @@
   font-size: 13px;
 }
 
+.kpi-nota {
+  font-size: 12px;
+  color: #64748b;
+}
+
 .fila-graficos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));

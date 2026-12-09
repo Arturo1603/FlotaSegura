@@ -36,9 +36,9 @@ describe('DashboardComponent', () => {
     tiempoPromedioTallerDias: 1.5,
     ordenesPreventivas: 4,
     ordenesCorrectivas: 2,
-    topCostoVehiculos: [
-      { placa: 'T3C-215', costoTotal: 980, ordenes: 2 },
-      { placa: 'V1A-723', costoTotal: 288.5, ordenes: 1 },
+    topCostoPorKm: [
+      { placa: 'T3C-215', costoTotal: 980, kmRecorridos: 1200, costoPorKm: 0.82, ordenes: 2 },
+      { placa: 'V1A-723', costoTotal: 288.5, kmRecorridos: 900, costoPorKm: 0.32, ordenes: 1 },
     ],
   };
 
@@ -97,12 +97,14 @@ describe('DashboardComponent', () => {
     const filas = fixture.nativeElement.querySelectorAll('tbody tr');
     expect(filas.length).toBe(2);
     expect(filas[0].textContent).toContain('T3C-215');
+    expect(filas[0].textContent).toContain('1200');
+    expect(filas[0].textContent).toContain('S/ 0.82');
   });
 
   it('indica cuando no hay órdenes cerradas en el periodo', () => {
-    responder({ ...datos, topCostoVehiculos: [] });
+    responder({ ...datos, topCostoPorKm: [] });
 
-    expect(fixture.nativeElement.textContent).toContain('No hay órdenes cerradas en el periodo.');
+    expect(fixture.nativeElement.textContent).toContain('No hay vehículos con órdenes cerradas y kilometraje');
   });
 
   it('dibuja el gráfico de preventivas contra correctivas', () => {
@@ -112,6 +114,22 @@ describe('DashboardComponent', () => {
       (g) => (g.config as { type: string }).type === 'doughnut',
     ) as { config: { data: { datasets: { data: number[] }[] } } } | undefined;
     expect(dona?.config.data.datasets[0].data).toEqual([4, 2]);
+  });
+
+  it('muestra "Sin datos" cuando no hay disponibilidad ni cumplimiento', () => {
+    responder({ ...datos, disponibilidadFlota: null, cumplimientoPreventivo: null });
+
+    const valores = component.indicadores().map((kpi) => kpi.valor);
+    expect(valores[0]).toBe('Sin datos');
+    expect(valores[1]).toBe('Sin datos');
+  });
+
+  it('marca como estado actual los indicadores que no dependen del periodo', () => {
+    responder();
+
+    const notas = component.kpis().filter((kpi) => kpi.nota).map((kpi) => kpi.etiqueta);
+    expect(notas).toEqual(['Vehículos registrados', 'Repuestos bajo stock']);
+    expect(fixture.nativeElement.textContent).toContain('Estado actual');
   });
 
   it('aplica el filtro de fechas', () => {
@@ -184,9 +202,12 @@ describe('DashboardComponent', () => {
   it('cuenta las órdenes por estado, incluidos estados adicionales', () => {
     peticionDashboard().flush(datos);
     httpMock.expectOne('/api/v1/ordenes').flush([
-      { id: 1, estado: 'ABIERTA' },
-      { id: 2, estado: 'CERRADA' },
-      { id: 3, estado: 'CANCELADA' },
+      { id: 1, estado: 'ABIERTA', fechaApertura: '2026-12-02T09:00:00' },
+      { id: 2, estado: 'CERRADA', fechaApertura: '2026-12-03T09:00:00' },
+      { id: 3, estado: 'CANCELADA', fechaApertura: '2026-12-08T09:00:00' },
+      // fuera del periodo: no se cuenta
+      { id: 4, estado: 'ABIERTA', fechaApertura: '2026-11-20T09:00:00' },
+      { id: 5, estado: 'ABIERTA', fechaApertura: null },
     ]);
     fixture.detectChanges();
 

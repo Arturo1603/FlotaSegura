@@ -43,6 +43,9 @@
             </span>
           </div>
           <span class="kpi-value">{{ kpi.valor }}</span>
+          @if (kpi.nota) {
+            <span class="kpi-nota">{{ kpi.nota }}</span>
+          }
         </article>
       }
     }
@@ -80,27 +83,29 @@
     <section class="card grafico">
       <div class="grafico-cabecera">
         <div>
-          <h2 class="card-title">Vehículos con mayor costo</h2>
-          <p class="grafico-subtitulo">Top 5 por costo de órdenes cerradas en el periodo.</p>
+          <h2 class="card-title">Mayor costo por kilómetro</h2>
+          <p class="grafico-subtitulo">Top 5: costo de órdenes cerradas ÷ km recorridos en el periodo.</p>
         </div>
       </div>
       @if (topCosto().length === 0) {
-        <p class="grafico-vacio">No hay órdenes cerradas en el periodo.</p>
+        <p class="grafico-vacio">No hay vehículos con órdenes cerradas y kilometraje registrado en el periodo.</p>
       } @else {
         <table class="table">
           <thead>
             <tr>
               <th>Placa</th>
-              <th>Órdenes</th>
+              <th>Km recorridos</th>
               <th>Costo</th>
+              <th>Costo/km</th>
             </tr>
           </thead>
           <tbody>
             @for (item of topCosto(); track item.placa) {
               <tr>
                 <td>{{ item.placa }}</td>
-                <td>{{ item.ordenes }}</td>
+                <td>{{ item.kmRecorridos }}</td>
                 <td>{{ currency(item.costoTotal) }}</td>
+                <td>{{ currency(item.costoPorKm) }}</td>
               </tr>
             }
           </tbody>
@@ -113,15 +118,15 @@
     <div class="grafico-cabecera">
       <div>
         <h2 class="card-title">Órdenes de trabajo por estado</h2>
-        <p class="grafico-subtitulo">Distribución actual de las órdenes registradas en el sistema.</p>
+        <p class="grafico-subtitulo">Estado de las órdenes abiertas en el periodo.</p>
       </div>
-      <span class="badge badge-blue">{{ ordenes().length }} órdenes</span>
+      <span class="badge badge-blue">{{ ordenesPeriodo().length }} órdenes</span>
     </div>
     <div class="grafico-lienzo">
       <canvas #chart aria-label="Gráfico de órdenes por estado" role="img"></canvas>
     </div>
-    @if (!cargando() && ordenes().length === 0) {
-      <p class="grafico-vacio">No hay órdenes registradas todavía.</p>
+    @if (!cargando() && ordenesPeriodo().length === 0) {
+      <p class="grafico-vacio">No hay órdenes en el periodo.</p>
     }
   </section>
 </div>

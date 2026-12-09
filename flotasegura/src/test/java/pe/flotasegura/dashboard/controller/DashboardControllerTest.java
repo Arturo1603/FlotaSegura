@@ -44,7 +44,8 @@ class DashboardControllerTest {
         return new DashboardResponse(12, 3, 4, 2, 1,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 8),
                 80.0, 75.0, new BigDecimal("1268.50"), 1.5, 4, 2,
-                List.of(new DashboardResponse.CostoVehiculo("T3C-215", new BigDecimal("980.00"), 2)));
+                List.of(new DashboardResponse.CostoPorKmVehiculo("T3C-215", new BigDecimal("980.00"), 1200,
+                        new BigDecimal("0.82"), 2)));
     }
 
     @Test
@@ -61,7 +62,8 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.disponibilidadFlota").value(80.0))
                 .andExpect(jsonPath("$.cumplimientoPreventivo").value(75.0))
                 .andExpect(jsonPath("$.costoMantenimiento").value(1268.50))
-                .andExpect(jsonPath("$.topCostoVehiculos[0].placa").value("T3C-215"));
+                .andExpect(jsonPath("$.topCostoPorKm[0].placa").value("T3C-215"))
+                .andExpect(jsonPath("$.topCostoPorKm[0].costoPorKm").value(0.82));
     }
 
     @Test

@@ -177,9 +177,11 @@ export interface Alerta {
   atendida: boolean;
 }
 
-export interface CostoVehiculo {
+export interface CostoPorKmVehiculo {
   placa: string;
   costoTotal: number;
+  kmRecorridos: number;
+  costoPorKm: number;
   ordenes: number;
 }
 
@@ -192,13 +194,14 @@ export interface Dashboard {
   /** HU16: indicadores del periodo [desde, hasta] (AAAA-MM-DD). */
   desde: string;
   hasta: string;
-  disponibilidadFlota: number;
-  cumplimientoPreventivo: number;
+  /** null cuando no hay datos en el periodo. */
+  disponibilidadFlota: number | null;
+  cumplimientoPreventivo: number | null;
   costoMantenimiento: number;
   tiempoPromedioTallerDias: number;
   ordenesPreventivas: number;
   ordenesCorrectivas: number;
-  topCostoVehiculos: CostoVehiculo[];
+  topCostoPorKm: CostoPorKmVehiculo[];
 }
 
 export interface UsuarioSesion {
