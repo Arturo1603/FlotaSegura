@@ -35,6 +35,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 
 @ExtendWith(MockitoExtension.class)
 class RepuestoControllerTest {
@@ -177,5 +180,48 @@ class RepuestoControllerTest {
                             }
                             """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void buscarPorIdDevuelve200() throws Exception {
+        when(repuestoService.buscarPorId(1L)).thenReturn(repuesto);
+
+        mockMvc.perform(get("/api/v1/repuestos/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("FIL-001"));
+    }
+
+    @Test
+    void actualizarDevuelve200() throws Exception {
+        RepuestoRequest request = new RepuestoRequest(
+                "FIL-001", "Filtro de aceite", "UND",
+                20, 5, new BigDecimal("35.50"));
+
+        when(repuestoService.actualizar(1L, request))
+                .thenReturn(repuesto);
+
+        mockMvc.perform(put("/api/v1/repuestos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("FIL-001"));
+    }
+
+    @Test
+    void eliminarDevuelve204() throws Exception {
+        mockMvc.perform(delete("/api/v1/repuestos/1"))
+                .andExpect(status().isNoContent());
+
+        verify(repuestoService).eliminar(1L);
+    }
+
+    @Test
+    void listarMovimientosDevuelve200() throws Exception {
+        when(repuestoService.listarMovimientos(1L))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/repuestos/1/movimientos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
     }
 }

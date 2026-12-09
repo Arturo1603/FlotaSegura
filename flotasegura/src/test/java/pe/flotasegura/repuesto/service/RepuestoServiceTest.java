@@ -258,4 +258,61 @@ class RepuestoServiceTest {
         assertEquals(20, resultado.getStockActual());
         assertEquals("Filtro actualizado", resultado.getNombre());
     }
+
+    @Test
+    void listarDevuelveLosRepuestos() {
+        Repuesto repuesto = repuesto(20);
+
+        when(repuestoRepository.findAll())
+                .thenReturn(List.of(repuesto));
+
+        assertEquals(List.of(repuesto), repuestoService.listar());
+    }
+
+    @Test
+    void eliminarBorraElRepuesto() {
+        Repuesto repuesto = repuesto(20);
+
+        when(repuestoRepository.findById(1L))
+                .thenReturn(Optional.of(repuesto));
+
+        repuestoService.eliminar(1L);
+
+        verify(repuestoRepository).delete(repuesto);
+    }
+
+    @Test
+    void actualizarRechazaCodigoDuplicado() {
+        when(repuestoRepository.findById(1L))
+                .thenReturn(Optional.of(repuesto(20)));
+
+        when(repuestoRepository.existsByCodigoIgnoreCaseAndIdNot(
+                "FIL-001", 1L)).thenReturn(true);
+
+        RepuestoRequest request = new RepuestoRequest(
+                "FIL-001", "Filtro", "UND",
+                20, 5, new BigDecimal("35.50"));
+
+        assertThrows(ReglaNegocioException.class,
+                () -> repuestoService.actualizar(1L, request));
+
+        verify(repuestoRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarMovimientoRechazaUsuarioInexistente() {
+        when(repuestoRepository.findById(1L))
+                .thenReturn(Optional.of(repuesto(20)));
+
+        when(usuarioRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> repuestoService.registrarMovimiento(
+                        1L, 99L,
+                        new MovimientoInventarioRequest(
+                                "ENTRADA", 5, "Compra")));
+
+        verify(movimientoInventarioRepository, never()).save(any());
+    }
 }

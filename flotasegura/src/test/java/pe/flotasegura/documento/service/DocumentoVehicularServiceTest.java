@@ -363,4 +363,25 @@ class DocumentoVehicularServiceTest {
         assertEquals(5L * 1024 * 1024, config.getMaxFileSize());
         assertTrue(config.getMaxRequestSize() > config.getMaxFileSize());
     }
+
+    @Test
+    void registrarRechazaErrorDeAlmacenamiento() throws Exception {
+        Path rutaInvalida = Files.createFile(
+                directorio.resolve("archivo"));
+
+        DocumentoVehicularService servicio =
+                new DocumentoVehicularService(
+                        documentoVehicularRepository,
+                        vehiculoRepository,
+                        rutaInvalida.toString());
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo()));
+
+        assertThrows(java.io.UncheckedIOException.class,
+                () -> servicio.registrar(1L, request(pdf())));
+
+        verify(documentoVehicularRepository, never())
+                .saveAndFlush(any());
+    }
 }

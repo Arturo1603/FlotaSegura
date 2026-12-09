@@ -692,4 +692,36 @@ class VehiculoServiceTest {
 
         verify(vehiculoRepository, never()).save(any());
     }
+
+    @Test
+    void eliminarBorraElVehiculo() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO");
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        vehiculoService.eliminar(1L);
+
+        verify(vehiculoRepository).delete(vehiculo);
+    }
+
+    @Test
+    void servicioConRelojPredeterminadoPermiteListar() {
+        VehiculoService servicio = new VehiculoService(
+                vehiculoRepository,
+                usuarioRepository,
+                lecturaKilometrajeRepository,
+                planMantenimientoRepository,
+                programacionMantenimientoRepository,
+                estadoMantenimientoService);
+
+        when(vehiculoRepository.findAll())
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), servicio.listar());
+
+        verify(vehiculoRepository).findAll();
+    }
 }

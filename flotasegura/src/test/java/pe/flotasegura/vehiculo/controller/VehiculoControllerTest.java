@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 
 @ExtendWith(MockitoExtension.class)
 class VehiculoControllerTest {
@@ -367,5 +368,23 @@ class VehiculoControllerTest {
                 .andExpect(jsonPath("$[0].placa").value("ABC-123"));
 
         verify(vehiculoService).listarMisVehiculos(5L);
+    }
+
+    @Test
+    void buscarPorIdDevuelve200() throws Exception {
+        when(vehiculoService.buscarPorId(1L))
+                .thenReturn(vehiculo);
+
+        mockMvc.perform(get("/api/v1/vehiculos/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.placa").value("ABC-123"));
+    }
+
+    @Test
+    void eliminarDevuelve204() throws Exception {
+        mockMvc.perform(delete("/api/v1/vehiculos/1"))
+                .andExpect(status().isNoContent());
+
+        verify(vehiculoService).eliminar(1L);
     }
 }
