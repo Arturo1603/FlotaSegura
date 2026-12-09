@@ -105,6 +105,17 @@ import { Conductor, VehiculoRequest } from '../core/models';
             </button>
 
             <a class="btn btn-secondary" routerLink="/vehiculos"> Cancelar </a>
+
+            @if (vehiculoId !== null) {
+              <a
+                class="btn btn-secondary"
+                routerLink="/documentos"
+                [queryParams]="{ vehiculoId: vehiculoId }"
+              >
+                <span class="material-symbols-outlined">description</span>
+                Documentos
+              </a>
+            }
           </div>
         </form>
       } @else {
@@ -126,6 +137,11 @@ import { Conductor, VehiculoRequest } from '../core/models';
         display: flex;
         gap: 8px;
         margin-top: 16px;
+      }
+
+      .acciones a,
+      .acciones a:hover {
+        text-decoration: none;
       }
     `,
   ],

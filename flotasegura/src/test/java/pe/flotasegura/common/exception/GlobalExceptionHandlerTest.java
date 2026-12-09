@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -71,5 +73,23 @@ class GlobalExceptionHandlerTest {
         public String buscar(@PathVariable Long id) {
             return "id=" + id;
         }
+    }
+
+    @Test
+    void manejarArchivoGrandeDevuelve413() {
+        var respuesta = new GlobalExceptionHandler()
+                .manejarArchivoGrande(
+                        new MaxUploadSizeExceededException(5L * 1024 * 1024));
+
+        assertEquals(413, respuesta.getStatusCode().value());
+    }
+
+    @Test
+    void manejarArchivoInvalidoDevuelve400() {
+        var respuesta = new GlobalExceptionHandler()
+                .manejarArchivoInvalido(
+                        new MultipartException("Archivo inválido"));
+
+        assertEquals(400, respuesta.getStatusCode().value());
     }
 }

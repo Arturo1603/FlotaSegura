@@ -90,6 +90,10 @@ public class SecurityConfig {
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Conductor")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/vehiculos/*/asignar-ruta")
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(
+                                "/api/v1/vehiculos/*/documentos",
+                                "/api/v1/vehiculos/*/documentos/**")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

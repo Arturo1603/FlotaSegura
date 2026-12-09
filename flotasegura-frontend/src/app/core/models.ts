@@ -258,10 +258,10 @@ export interface RolRequest {
 
 export interface DocumentoVehicularRequest {
   tipo: string;
-  numero: string | null;
-  fechaEmision: string | null;
+  numero: string;
+  fechaEmision: string;
   fechaVencimiento: string | null;
-  archivoUrl: string | null;
+  archivo: File;
 }
 
 export interface PlanMantenimientoRequest {

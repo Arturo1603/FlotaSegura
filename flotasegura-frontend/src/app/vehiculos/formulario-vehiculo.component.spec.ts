@@ -239,4 +239,21 @@ describe('FormularioVehiculoComponent', () => {
     expect(component.guardando()).toBe(false);
     expect(component.error()).toBe('No se pudo guardar el vehículo.');
   });
+
+  it('permite ingresar a los documentos del vehículo editado', () => {
+    crearComponente(1);
+
+    httpMock.expectOne('/api/v1/vehiculos/conductores').flush(conductoresMock);
+
+    httpMock.expectOne('/api/v1/vehiculos/1').flush(vehiculoMock);
+
+    fixture.detectChanges();
+
+    const enlace = fixture.nativeElement.querySelector(
+      'a[href*="/documentos"]',
+    ) as HTMLAnchorElement;
+
+    expect(enlace).toBeTruthy();
+    expect(enlace.getAttribute('href')).toContain('vehiculoId=1');
+  });
 });

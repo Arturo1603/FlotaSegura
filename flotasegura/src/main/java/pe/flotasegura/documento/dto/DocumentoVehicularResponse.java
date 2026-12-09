@@ -15,6 +15,21 @@ public record DocumentoVehicularResponse(
 ) {
 
     public static DocumentoVehicularResponse from(DocumentoVehicular documento) {
+
+        String archivoUrl = documento.getArchivoUrl();
+
+        if (archivoUrl != null
+                && archivoUrl.startsWith("/documentos/archivos/")) {
+
+            archivoUrl = "/api/v1/vehiculos/"
+                    + documento.getVehiculo().getId()
+                    + "/documentos/"
+                    + documento.getId()
+                    + "/archivo";
+        } else {
+            archivoUrl = null;
+        }
+
         return new DocumentoVehicularResponse(
                 documento.getId(),
                 documento.getVehiculo().getId(),
@@ -22,7 +37,7 @@ public record DocumentoVehicularResponse(
                 documento.getNumero(),
                 documento.getFechaEmision(),
                 documento.getFechaVencimiento(),
-                documento.getArchivoUrl()
+                archivoUrl
         );
     }
 }

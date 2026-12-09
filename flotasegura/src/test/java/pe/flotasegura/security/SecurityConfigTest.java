@@ -13,7 +13,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import pe.flotasegura.documento.controller.VehiculoDocumentoController;
+import pe.flotasegura.documento.service.DocumentoVehicularService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 class SecurityConfigTest {
     @Configuration(proxyBeanMethods = false)
@@ -60,6 +62,18 @@ class SecurityConfigTest {
         VehiculoController vehiculoController(
                 VehiculoService vehiculoService) {
             return new VehiculoController(vehiculoService);
+        }
+
+        @Bean
+        DocumentoVehicularService documentoVehicularService() {
+            return mock(DocumentoVehicularService.class);
+        }
+
+        @Bean
+        VehiculoDocumentoController vehiculoDocumentoController(
+                DocumentoVehicularService documentoVehicularService) {
+
+            return new VehiculoDocumentoController(documentoVehicularService);
         }
     }
 
@@ -182,6 +196,28 @@ class SecurityConfigTest {
             mvc.perform(patch("/api/v1/vehiculos/1/asignar-ruta")
                             .header("Authorization", "Bearer " + tokenConductor))
                     .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/vehiculos/1/documentos"))
+                    .andExpect(status().isUnauthorized());
+
+            mvc.perform(get("/api/v1/vehiculos/1/documentos")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(post("/api/v1/vehiculos/1/documentos")
+                            .header("Authorization", "Bearer " + tokenMecanico))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/vehiculos/1/documentos/7/archivo")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/vehiculos/1/documentos")
+                            .header("Authorization", "Bearer " + tokenJefe))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/vehiculos/1/documentos")
+                            .header("Authorization", "Bearer " + tokenAdministrador))
+                    .andExpect(status().isOk());
         }
     }
 }

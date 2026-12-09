@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   Alerta,
@@ -201,7 +201,29 @@ export class ApiService {
     vehiculoId: number,
     body: DocumentoVehicularRequest,
   ): Observable<DocumentoVehicular> {
-    return this.post<DocumentoVehicular>(`/vehiculos/${vehiculoId}/documentos`, body);
+    const datos = new FormData();
+
+    datos.append('tipo', body.tipo);
+    datos.append('numero', body.numero);
+    datos.append('fechaEmision', body.fechaEmision);
+
+    if (body.fechaVencimiento) {
+      datos.append('fechaVencimiento', body.fechaVencimiento);
+    }
+
+    datos.append('archivo', body.archivo);
+
+    return this.post<DocumentoVehicular>(`/vehiculos/${vehiculoId}/documentos`, datos);
+  }
+
+  descargarDocumento(vehiculoId: number, documentoId: number): Observable<HttpResponse<Blob>> {
+    return this.http.get(
+      `${this.baseUrl}/vehiculos/${vehiculoId}/documentos/${documentoId}/archivo`,
+      {
+        responseType: 'blob',
+        observe: 'response',
+      },
+    );
   }
 
   getPlanes(): Observable<PlanMantenimiento[]> {
