@@ -27,6 +27,7 @@ INSERT INTO rol (nombre, descripcion) VALUES
 -- ---------------------------------------------------------
 -- USERS
 -- ---------------------------------------------------------
+-- Todos los usuarios de prueba tienen la contraseña: FlotaSegura2026 (hash BCrypt)
 INSERT INTO usuario (id_rol, nombres, apellidos, email, password_hash, nro_licencia, activo, fecha_creacion) VALUES
 ((SELECT id_rol FROM rol WHERE nombre = 'Administrador' LIMIT 1), 'Rosa Elena', 'Vargas Cárdenas', 'rosa.vargas@flotasegura.pe', '$2b$10$6iosT/13TxfiNjfpw9jDueMw1agZjT.9yK8CvOh5mvD2ybzEtAs.W', NULL, TRUE, TIMESTAMP '2025-11-10 09:15:00'),
 ((SELECT id_rol FROM rol WHERE nombre = 'Jefe de Flota' LIMIT 1), 'Miguel Ángel', 'Quispe Ramos', 'miguel.quispe@flotasegura.pe', '$2b$10$.w2h70kbO4/96wXJVB7bIuBJqkoT1NVHlidTyLUFKb4OE8grRQdyi', 'A-III 458921', TRUE, TIMESTAMP '2025-11-10 09:20:00'),
