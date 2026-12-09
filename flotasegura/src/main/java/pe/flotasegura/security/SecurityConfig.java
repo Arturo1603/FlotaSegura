@@ -24,10 +24,13 @@ import java.util.List;
 /**
  * Configuración de Spring Security: API sin estado (stateless) protegida con JWT.
  * Rutas públicas: login, recuperación de contraseña y documentación Swagger.
+ * Solo el rol Administrador puede crear, modificar o eliminar usuarios y roles.
  */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    static final String ROL_ADMINISTRADOR = "Administrador";
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
@@ -63,6 +66,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/recuperar").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/usuarios/**", "/api/v1/roles/**")
+                        .hasAuthority(ROL_ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/**", "/api/v1/roles/**")
+                        .hasAuthority(ROL_ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/**", "/api/v1/roles/**")
+                        .hasAuthority(ROL_ADMINISTRADOR)
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

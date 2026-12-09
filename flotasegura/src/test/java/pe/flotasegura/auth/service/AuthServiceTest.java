@@ -186,16 +186,32 @@ class AuthServiceTest {
     }
 
     @Test
-    void cambiarPasswordActualizaElHashSinVerificarLaActual() {
+    void cambiarPasswordVerificaLaActualYGuardaElNuevoHash() {
         Usuario usuario = usuario(true);
         when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("ClaveActual1", "hash")).thenReturn(true);
+        when(passwordEncoder.encode("NuevaClave2026")).thenReturn("hash-nuevo");
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
 
         MensajeResponse respuesta = authService.cambiarPassword(
-                new CambioPasswordRequest(1L, "loQueSea", "NuevaClave2026"));
+                new CambioPasswordRequest(1L, "ClaveActual1", "NuevaClave2026"));
 
-        assertEquals("NuevaClave2026", usuario.getPasswordHash());
+        assertEquals("hash-nuevo", usuario.getPasswordHash());
         assertEquals("Contraseña actualizada correctamente.", respuesta.mensaje());
+    }
+
+    @Test
+    void cambiarPasswordRechazaContrasenaActualIncorrecta() {
+        Usuario usuario = usuario(true);
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("equivocada", "hash")).thenReturn(false);
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class, () -> authService.cambiarPassword(
+                new CambioPasswordRequest(1L, "equivocada", "NuevaClave2026")));
+
+        assertEquals("La contraseña actual es incorrecta.", ex.getMessage());
+        assertEquals("hash", usuario.getPasswordHash());
+        verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 
     @Test

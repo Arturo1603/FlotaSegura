@@ -87,8 +87,11 @@ public class AuthService {
     @Transactional
     public MensajeResponse cambiarPassword(CambioPasswordRequest request) {
         Usuario usuario = buscarUsuario(request.usuarioId());
-        // TODO security phase: verify current password and hash
-        usuario.setPasswordHash(request.passwordNueva());
+        if (usuario.getPasswordHash() == null
+                || !passwordEncoder.matches(request.passwordActual(), usuario.getPasswordHash())) {
+            throw new ReglaNegocioException("La contraseña actual es incorrecta.");
+        }
+        usuario.setPasswordHash(passwordEncoder.encode(request.passwordNueva()));
         usuarioRepository.save(usuario);
         return new MensajeResponse("Contraseña actualizada correctamente.");
     }
