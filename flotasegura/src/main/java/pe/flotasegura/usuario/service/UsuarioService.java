@@ -31,6 +31,9 @@ public class UsuarioService {
     @Transactional
     public Usuario registrar(UsuarioRequest request) {
         Rol rol = buscarRol(request.rolId());
+        if (request.password() == null || request.password().isBlank()) {
+            throw new ReglaNegocioException("La contraseña es obligatoria para registrar un usuario.");
+        }
         if (usuarioRepository.existsByEmailIgnoreCase(request.email())) {
             throw new ReglaNegocioException("Ya existe un usuario con el correo electrónico indicado.");
         }
@@ -78,11 +81,28 @@ public class UsuarioService {
         usuario.setNombres(request.nombres());
         usuario.setApellidos(request.apellidos());
         usuario.setEmail(request.email());
-        usuario.setPasswordHash(passwordEncoder.encode(request.password()));
+        // HU02: al editar, la contraseña solo cambia si se envía una nueva.
+        if (request.password() != null && !request.password().isBlank()) {
+            usuario.setPasswordHash(passwordEncoder.encode(request.password()));
+        }
         usuario.setNroLicencia(request.nroLicencia());
         if (request.activo() != null) {
             usuario.setActivo(request.activo());
         }
+        return usuarioRepository.save(usuario);
+    }
+
+    /**
+     * HU02: activa o desactiva un usuario. Un usuario inactivo no puede iniciar sesión.
+     * El administrador no puede desactivar su propia cuenta para no quedarse sin acceso.
+     */
+    @Transactional
+    public Usuario cambiarEstado(Long id, boolean activo, Long usuarioActualId) {
+        Usuario usuario = buscarPorId(id);
+        if (!activo && id.equals(usuarioActualId)) {
+            throw new ReglaNegocioException("No puedes desactivar tu propia cuenta.");
+        }
+        usuario.setActivo(activo);
         return usuarioRepository.save(usuario);
     }
 

@@ -1,8 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { Rol, Usuario, UsuarioRequest } from '../../core/models';
+
+/** Mínimo 8 caracteres con letras y números (misma regla que el backend). */
+const PATRON_CLAVE = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 
 @Component({
   selector: 'app-usuario-list',
@@ -17,13 +21,18 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
         </button>
       </div>
 
+      @if (!mostrarFormulario() && mensaje()) {
+        <div class="alert-ok" role="status">{{ mensaje() }}</div>
+      }
+      @if (!mostrarFormulario() && errorLista()) {
+        <div class="alert-error" role="alert">{{ errorLista() }}</div>
+      }
+
       @if (mostrarFormulario()) {
-        <form class="formulario" [formGroup]="formulario" (ngSubmit)="crear()">
+        <form class="formulario" [formGroup]="formulario" (ngSubmit)="guardar()">
+          <h3 class="titulo-form">{{ editando() ? 'Editar usuario' : 'Nuevo usuario' }}</h3>
           @if (error()) {
             <div class="alert-error">{{ error() }}</div>
-          }
-          @if (exito()) {
-            <div class="alert-ok">{{ exito() }}</div>
           }
 
           <div class="campo">
@@ -34,7 +43,7 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
                 <option [ngValue]="rol.id">{{ rol.nombre }}</option>
               }
             </select>
-            @if (formulario.get('rolId')?.touched && formulario.get('rolId')?.errors?.['required']) {
+            @if (formulario.controls.rolId.touched && formulario.controls.rolId.errors?.['required']) {
               <div class="field-error">El rol es obligatorio</div>
             }
           </div>
@@ -42,7 +51,7 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
           <div class="campo">
             <label class="label" for="nombres">Nombres</label>
             <input class="input" id="nombres" type="text" formControlName="nombres" />
-            @if (formulario.get('nombres')?.touched && formulario.get('nombres')?.errors?.['required']) {
+            @if (formulario.controls.nombres.touched && formulario.controls.nombres.errors?.['required']) {
               <div class="field-error">Los nombres son obligatorios</div>
             }
           </div>
@@ -50,7 +59,7 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
           <div class="campo">
             <label class="label" for="apellidos">Apellidos</label>
             <input class="input" id="apellidos" type="text" formControlName="apellidos" />
-            @if (formulario.get('apellidos')?.touched && formulario.get('apellidos')?.errors?.['required']) {
+            @if (formulario.controls.apellidos.touched && formulario.controls.apellidos.errors?.['required']) {
               <div class="field-error">Los apellidos son obligatorios</div>
             }
           </div>
@@ -58,22 +67,28 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
           <div class="campo">
             <label class="label" for="email">Correo</label>
             <input class="input" id="email" type="email" formControlName="email" />
-            @if (formulario.get('email')?.touched && formulario.get('email')?.errors?.['required']) {
+            @if (formulario.controls.email.touched && formulario.controls.email.errors?.['required']) {
               <div class="field-error">El correo es obligatorio</div>
             }
-            @if (formulario.get('email')?.touched && formulario.get('email')?.errors?.['email']) {
+            @if (formulario.controls.email.touched && formulario.controls.email.errors?.['email']) {
               <div class="field-error">El correo no es válido</div>
             }
           </div>
 
           <div class="campo">
-            <label class="label" for="password">Contraseña</label>
-            <input class="input" id="password" type="password" formControlName="password" />
-            @if (formulario.get('password')?.touched && formulario.get('password')?.errors?.['required']) {
+            <label class="label" for="password">{{ editando() ? 'Nueva contraseña' : 'Contraseña' }}</label>
+            <input class="input" id="password" type="password" formControlName="password" autocomplete="new-password" />
+            @if (editando()) {
+              <span class="ayuda">Déjala vacía para conservar la actual.</span>
+            }
+            @if (formulario.controls.password.touched && formulario.controls.password.errors?.['required']) {
               <div class="field-error">La contraseña es obligatoria</div>
             }
-            @if (formulario.get('password')?.touched && formulario.get('password')?.errors?.['minlength']) {
+            @if (formulario.controls.password.touched && formulario.controls.password.errors?.['minlength']) {
               <div class="field-error">Mínimo 8 caracteres</div>
+            }
+            @if (formulario.controls.password.touched && formulario.controls.password.errors?.['pattern']) {
+              <div class="field-error">Debe combinar letras y números</div>
             }
           </div>
 
@@ -91,18 +106,36 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
 
           <div class="acciones">
             <button type="submit" class="btn btn-primary" [disabled]="guardando()">
-              {{ guardando() ? 'Guardando…' : 'Crear usuario' }}
+              {{ guardando() ? 'Guardando…' : editando() ? 'Guardar cambios' : 'Crear usuario' }}
             </button>
           </div>
         </form>
       }
 
+      <div class="filtros">
+        <div class="campo">
+          <label class="label" for="filtroRol">Filtrar por rol</label>
+          <select class="input" id="filtroRol" [value]="filtroRol()" (change)="filtrarPorRol($event)">
+            <option value="">Todos los roles</option>
+            @for (rol of roles(); track rol.id) {
+              <option [value]="rol.id">{{ rol.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div class="campo">
+          <label class="label" for="buscar">Buscar</label>
+          <input class="input" id="buscar" type="search" placeholder="Nombre o correo"
+                 [value]="busqueda()" (input)="buscar($event)" />
+        </div>
+        <span class="ayuda">{{ usuariosFiltrados().length }} de {{ usuarios().length }} usuarios</span>
+      </div>
+
       @if (cargando()) {
         <p class="texto-secundario">Cargando usuarios…</p>
-      } @else if (usuarios().length === 0) {
+      } @else if (usuariosFiltrados().length === 0) {
         <div class="empty-state">
           <span class="material-symbols-outlined">group</span>
-          <p>No hay usuarios registrados.</p>
+          <p>{{ usuarios().length === 0 ? 'No hay usuarios registrados.' : 'Ningún usuario coincide con el filtro.' }}</p>
         </div>
       } @else {
         <div class="tabla-scroll">
@@ -114,10 +147,11 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
                 <th>Correo</th>
                 <th>Rol</th>
                 <th>Estado</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
-              @for (usuario of usuarios(); track usuario.id) {
+              @for (usuario of usuariosFiltrados(); track usuario.id) {
                 <tr>
                   <td>{{ usuario.nombres }}</td>
                   <td>{{ usuario.apellidos }}</td>
@@ -129,6 +163,17 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
                     } @else {
                       <span class="badge badge-gray">Inactivo</span>
                     }
+                  </td>
+                  <td class="acciones-fila">
+                    <button type="button" class="btn btn-secondary btn-sm editar" (click)="editar(usuario)">
+                      Editar
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm estado"
+                            [disabled]="usuario.activo && esUsuarioActual(usuario)"
+                            [title]="usuario.activo && esUsuarioActual(usuario) ? 'No puedes desactivar tu propia cuenta' : ''"
+                            (click)="cambiarEstado(usuario)">
+                      {{ usuario.activo ? 'Desactivar' : 'Activar' }}
+                    </button>
                   </td>
                 </tr>
               }
@@ -156,6 +201,12 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
         background: var(--color-fondo);
         border: 1px solid var(--color-borde);
         border-radius: var(--radio-control);
+      }
+
+      .titulo-form {
+        grid-column: 1 / -1;
+        margin: 0;
+        font-size: 15px;
       }
 
       .formulario .alert-error,
@@ -204,11 +255,43 @@ import { Rol, Usuario, UsuarioRequest } from '../../core/models';
       .tabla-scroll {
         overflow-x: auto;
       }
+
+      .filtros {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: flex-end;
+        margin-bottom: 16px;
+      }
+
+      .filtros .campo {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 200px;
+      }
+
+      .acciones-fila {
+        display: flex;
+        gap: 6px;
+        white-space: nowrap;
+      }
+
+      .btn-sm {
+        padding: 4px 10px;
+        font-size: 13px;
+      }
+
+      .ayuda {
+        font-size: 12px;
+        color: var(--color-texto-secundario);
+      }
     `,
   ],
 })
 export class UsuarioListComponent {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
   readonly usuarios = signal<Usuario[]>([]);
@@ -216,15 +299,31 @@ export class UsuarioListComponent {
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   readonly mostrarFormulario = signal(false);
+  readonly editando = signal<Usuario | null>(null);
   readonly error = signal<string | null>(null);
-  readonly exito = signal<string | null>(null);
+  readonly errorLista = signal<string | null>(null);
+  readonly mensaje = signal<string | null>(null);
+
+  /** HU02: filtros de la lista. */
+  readonly filtroRol = signal('');
+  readonly busqueda = signal('');
+
+  readonly usuariosFiltrados = computed(() => {
+    const rol = this.filtroRol();
+    const texto = this.busqueda().trim().toLowerCase();
+    return this.usuarios().filter(
+      (u) =>
+        (!rol || String(u.rolId) === rol) &&
+        (!texto || `${u.nombres} ${u.apellidos} ${u.email}`.toLowerCase().includes(texto)),
+    );
+  });
 
   readonly formulario = this.fb.nonNullable.group({
     rolId: [null as number | null, [Validators.required]],
     nombres: ['', [Validators.required]],
     apellidos: ['', [Validators.required]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+    password: ['', [Validators.required, Validators.minLength(8), Validators.pattern(PATRON_CLAVE)]],
     nroLicencia: [''],
     activo: [true],
   });
@@ -233,7 +332,7 @@ export class UsuarioListComponent {
     this.cargarUsuarios();
     this.api.getRoles().subscribe({
       next: (roles) => this.roles.set(roles),
-      error: (err) => console.error('Error al cargar roles', err),
+      error: () => this.errorLista.set('No se pudieron cargar los roles.'),
     });
   }
 
@@ -244,21 +343,56 @@ export class UsuarioListComponent {
         this.usuarios.set(usuarios);
         this.cargando.set(false);
       },
-      error: (err) => {
-        console.error('Error al cargar usuarios', err);
-        this.error.set('No se pudieron cargar los usuarios.');
+      error: () => {
+        this.errorLista.set('No se pudieron cargar los usuarios.');
         this.cargando.set(false);
       },
     });
   }
 
-  alternarFormulario(): void {
-    this.mostrarFormulario.update((abierto) => !abierto);
-    this.error.set(null);
-    this.exito.set(null);
+  filtrarPorRol(evento: Event): void {
+    this.filtroRol.set((evento.target as HTMLSelectElement).value);
   }
 
-  crear(): void {
+  buscar(evento: Event): void {
+    this.busqueda.set((evento.target as HTMLInputElement).value);
+  }
+
+  esUsuarioActual(usuario: Usuario): boolean {
+    return this.auth.usuario()?.id === usuario.id;
+  }
+
+  alternarFormulario(): void {
+    if (this.mostrarFormulario()) {
+      this.cerrarFormulario();
+      return;
+    }
+    this.editando.set(null);
+    this.configurarClave(true);
+    this.formulario.reset({ rolId: null, activo: true });
+    this.error.set(null);
+    this.mensaje.set(null);
+    this.mostrarFormulario.set(true);
+  }
+
+  editar(usuario: Usuario): void {
+    this.editando.set(usuario);
+    this.configurarClave(false);
+    this.formulario.reset({
+      rolId: usuario.rolId,
+      nombres: usuario.nombres,
+      apellidos: usuario.apellidos,
+      email: usuario.email,
+      password: '',
+      nroLicencia: usuario.nroLicencia ?? '',
+      activo: usuario.activo,
+    });
+    this.error.set(null);
+    this.mensaje.set(null);
+    this.mostrarFormulario.set(true);
+  }
+
+  guardar(): void {
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
       return;
@@ -270,31 +404,67 @@ export class UsuarioListComponent {
       nombres: valores.nombres.trim(),
       apellidos: valores.apellidos.trim(),
       email: valores.email.trim(),
-      password: valores.password,
+      password: valores.password || null,
       nroLicencia: valores.nroLicencia.trim() || null,
       activo: valores.activo,
     };
+    const edicion = this.editando();
+    const peticion = edicion ? this.api.updateUsuario(edicion.id, body) : this.api.createUsuario(body);
 
     this.guardando.set(true);
     this.error.set(null);
-    this.exito.set(null);
-
-    this.api.createUsuario(body).subscribe({
+    peticion.subscribe({
       next: () => {
         this.guardando.set(false);
-        this.exito.set('Usuario creado correctamente.');
-        this.formulario.reset({ rolId: null, activo: true });
+        this.cerrarFormulario();
+        this.mensaje.set(edicion ? 'Usuario actualizado correctamente.' : 'Usuario creado correctamente.');
         this.cargarUsuarios();
       },
       error: (err: unknown) => {
         this.guardando.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 400) {
-          this.error.set('Datos inválidos. Verifica el correo y la contraseña.');
-        } else {
-          this.error.set('No se pudo crear el usuario. Inténtalo de nuevo.');
-        }
-        console.error('Error al crear usuario', err);
+        this.error.set(this.mensajeError(err, edicion ? 'No se pudo actualizar el usuario.' : 'No se pudo crear el usuario.'));
       },
     });
+  }
+
+  cambiarEstado(usuario: Usuario): void {
+    this.mensaje.set(null);
+    this.errorLista.set(null);
+    this.api.cambiarEstadoUsuario(usuario.id, !usuario.activo).subscribe({
+      next: (actualizado) => {
+        this.usuarios.update((lista) => lista.map((u) => (u.id === actualizado.id ? actualizado : u)));
+        this.mensaje.set(
+          `${actualizado.nombres} ${actualizado.apellidos} quedó ${actualizado.activo ? 'activo' : 'inactivo'}.`,
+        );
+      },
+      error: (err: unknown) => this.errorLista.set(this.mensajeError(err, 'No se pudo cambiar el estado del usuario.')),
+    });
+  }
+
+  private cerrarFormulario(): void {
+    this.mostrarFormulario.set(false);
+    this.editando.set(null);
+    this.error.set(null);
+  }
+
+  /** Al crear, la contraseña es obligatoria; al editar, es opcional. */
+  private configurarClave(obligatoria: boolean): void {
+    const control = this.formulario.controls.password;
+    control.setValidators(
+      obligatoria
+        ? [Validators.required, Validators.minLength(8), Validators.pattern(PATRON_CLAVE)]
+        : [Validators.minLength(8), Validators.pattern(PATRON_CLAVE)],
+    );
+    control.updateValueAndValidity();
+  }
+
+  private mensajeError(err: unknown, porDefecto: string): string {
+    if (err instanceof HttpErrorResponse && err.error?.mensaje) {
+      return err.error.mensaje;
+    }
+    if (err instanceof HttpErrorResponse && err.status === 400) {
+      return 'Datos inválidos. Verifica el correo y la contraseña.';
+    }
+    return porDefecto;
   }
 }

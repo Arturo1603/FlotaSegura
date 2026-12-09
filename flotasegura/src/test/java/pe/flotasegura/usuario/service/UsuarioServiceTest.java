@@ -137,4 +137,72 @@ class UsuarioServiceTest {
 
         verify(usuarioRepository).delete(existente);
     }
+
+    // --- HU02: contraseña opcional al editar y activación de usuarios ---
+
+    private Usuario existente() {
+        return new Usuario(new Rol("MECANICO", "Taller"), "Juan", "Pérez", "juan@flotasegura.com",
+                "hashActual", "Q1", true, LocalDateTime.now());
+    }
+
+    @Test
+    void registrarExigeContrasena() {
+        when(rolRepository.findById(1L)).thenReturn(Optional.of(new Rol("MECANICO", "Taller")));
+        UsuarioRequest sinClave = new UsuarioRequest(1L, "Juan", "Pérez", "juan@flotasegura.com", " ", null, true);
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> usuarioService.registrar(sinClave));
+
+        assertEquals("La contraseña es obligatoria para registrar un usuario.", ex.getMessage());
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void actualizarSinContrasenaConservaLaActual() {
+        Usuario usuario = existente();
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(rolRepository.findById(1L)).thenReturn(Optional.of(usuario.getRol()));
+        when(usuarioRepository.existsByEmailIgnoreCaseAndIdNot("juan@flotasegura.com", 1L)).thenReturn(false);
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+        UsuarioRequest sinClave = new UsuarioRequest(1L, "Juan Carlos", "Pérez", "juan@flotasegura.com", null, null, null);
+
+        Usuario resultado = usuarioService.actualizar(1L, sinClave);
+
+        assertEquals("hashActual", resultado.getPasswordHash());
+        assertEquals("Juan Carlos", resultado.getNombres());
+        assertEquals(Boolean.TRUE, resultado.getActivo());
+        verify(passwordEncoder, never()).encode(any());
+    }
+
+    @Test
+    void cambiarEstadoDesactivaAOtroUsuario() {
+        Usuario usuario = existente();
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+        Usuario resultado = usuarioService.cambiarEstado(5L, false, 1L);
+
+        assertEquals(Boolean.FALSE, resultado.getActivo());
+    }
+
+    @Test
+    void cambiarEstadoNoPermiteDesactivarLaPropiaCuenta() {
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(existente()));
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> usuarioService.cambiarEstado(1L, false, 1L));
+
+        assertEquals("No puedes desactivar tu propia cuenta.", ex.getMessage());
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void cambiarEstadoActivaUnUsuarioInactivo() {
+        Usuario usuario = existente();
+        usuario.setActivo(false);
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+        assertEquals(Boolean.TRUE, usuarioService.cambiarEstado(1L, true, 1L).getActivo());
+    }
 }

@@ -247,7 +247,8 @@ export interface UsuarioRequest {
   nombres: string;
   apellidos: string;
   email: string;
-  password: string;
+  /** Obligatoria al crear; al editar, null conserva la contraseña actual (HU02). */
+  password: string | null;
   nroLicencia: string | null;
   activo: boolean;
 }

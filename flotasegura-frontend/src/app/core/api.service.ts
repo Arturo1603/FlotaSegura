@@ -185,6 +185,16 @@ export class ApiService {
     return this.post<Usuario>('/usuarios', body);
   }
 
+  /** HU02: editar un usuario (sin contraseña conserva la actual). */
+  updateUsuario(id: number, body: UsuarioRequest): Observable<Usuario> {
+    return this.put<Usuario>(`/usuarios/${id}`, body);
+  }
+
+  /** HU02: activar o desactivar un usuario. */
+  cambiarEstadoUsuario(id: number, activo: boolean): Observable<Usuario> {
+    return this.patch<Usuario>(`/usuarios/${id}/estado`, { activo });
+  }
+
   getRoles(): Observable<Rol[]> {
     return this.get<Rol[]>('/roles');
   }

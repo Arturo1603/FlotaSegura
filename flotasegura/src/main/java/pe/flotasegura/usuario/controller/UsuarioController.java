@@ -1,5 +1,7 @@
 package pe.flotasegura.usuario.controller;
 
+import pe.flotasegura.security.JwtService;
+import pe.flotasegura.usuario.dto.EstadoUsuarioRequest;
 import pe.flotasegura.usuario.dto.UsuarioRequest;
 import pe.flotasegura.usuario.dto.UsuarioResponse;
 import pe.flotasegura.usuario.model.Usuario;
@@ -13,6 +15,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -101,6 +105,29 @@ public class UsuarioController {
             @Valid @RequestBody UsuarioRequest request) {
         Usuario usuario = usuarioService.actualizar(id, request);
         return UsuarioResponse.from(usuario);
+    }
+
+    @Operation(
+            summary = "Activar o desactivar un usuario",
+            description = "Un usuario inactivo no puede iniciar sesión. Solo el Administrador. "
+                    + "No se permite desactivar la propia cuenta."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estado actualizado."),
+            @ApiResponse(responseCode = "403", description = "El usuario no es Administrador."),
+            @ApiResponse(responseCode = "404", description = "No existe el usuario."),
+            @ApiResponse(responseCode = "422", description = "Se intentó desactivar la propia cuenta.")
+    })
+    @PatchMapping("/{id}/estado")
+    public UsuarioResponse cambiarEstado(
+            @Parameter(description = "Identificador del usuario.", example = "5")
+            @PathVariable Long id,
+            @Valid @RequestBody EstadoUsuarioRequest request,
+            Authentication autenticacion) {
+        Long usuarioActualId = autenticacion != null
+                && autenticacion.getPrincipal() instanceof JwtService.JwtClaims claims
+                ? claims.usuarioId() : null;
+        return UsuarioResponse.from(usuarioService.cambiarEstado(id, request.activo(), usuarioActualId));
     }
 
     @Operation(

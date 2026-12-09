@@ -68,11 +68,14 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/recuperar",
                                 "/api/v1/auth/restablecer").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/usuarios/**", "/api/v1/roles/**")
+                        // HU02: la gestión de usuarios (incluida su consulta) es solo del Administrador.
+                        .requestMatchers("/api/v1/usuarios", "/api/v1/usuarios/**")
                         .hasAuthority(ROL_ADMINISTRADOR)
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/**", "/api/v1/roles/**")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/roles/**")
                         .hasAuthority(ROL_ADMINISTRADOR)
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/**", "/api/v1/roles/**")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/roles/**")
+                        .hasAuthority(ROL_ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/roles/**")
                         .hasAuthority(ROL_ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/api/v1/vehiculos/conductores")
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
