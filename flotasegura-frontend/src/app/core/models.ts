@@ -63,6 +63,10 @@ export interface LecturaKilometraje {
   fechaLectura: string;
 }
 
+export interface LecturaKilometrajeRequest {
+  kilometraje: number;
+}
+
 export interface PlanMantenimiento {
   id: number;
   nombre: string;

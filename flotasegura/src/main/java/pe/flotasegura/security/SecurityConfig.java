@@ -82,6 +82,14 @@ public class SecurityConfig {
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/vehiculos/*")
                         .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/vehiculos/mis-vehiculos")
+                        .hasAuthority("Conductor")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vehiculos/*/kilometraje")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, "Conductor")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/vehiculos/*/kilometraje")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA, "Conductor")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/vehiculos/*/asignar-ruta")
+                        .hasAnyAuthority(ROL_ADMINISTRADOR, ROL_JEFE_FLOTA)
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

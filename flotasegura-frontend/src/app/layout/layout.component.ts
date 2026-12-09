@@ -79,6 +79,12 @@ const MENU: MenuItem[] = [
     roles: ['Mecánico', 'Conductor'],
   },
   {
+    etiqueta: 'Kilometraje',
+    icono: 'speed',
+    ruta: '/kilometraje',
+    roles: ['Conductor'],
+  },
+  {
     etiqueta: 'Mis reportes',
     icono: 'report',
     ruta: '/mis-reportes',

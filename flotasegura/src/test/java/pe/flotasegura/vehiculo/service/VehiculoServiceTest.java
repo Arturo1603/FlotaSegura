@@ -21,14 +21,21 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.security.access.AccessDeniedException;
+
 
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import static org.mockito.Mockito.mock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -60,8 +67,23 @@ class VehiculoServiceTest {
     @Mock
     private EstadoMantenimientoService estadoMantenimientoService;
 
-    @InjectMocks
     private VehiculoService vehiculoService;
+
+    @BeforeEach
+    void setUp() {
+        vehiculoService = new VehiculoService(
+                vehiculoRepository,
+                usuarioRepository,
+                lecturaKilometrajeRepository,
+                planMantenimientoRepository,
+                programacionMantenimientoRepository,
+                estadoMantenimientoService,
+                Clock.fixed(
+                        Instant.parse("2026-01-01T10:00:00Z"),
+                        ZoneOffset.UTC
+                )
+        );
+    }
 
     private VehiculoRequest request(Long conductorId, String placa, String estado) {
         return new VehiculoRequest(conductorId, placa, "Toyota", "Hilux", 2020,
@@ -147,33 +169,251 @@ class VehiculoServiceTest {
 
     @Test
     void registrarKilometrajeActualizaElKilometrajeDelVehiculo() {
-        Vehiculo vehiculo = new Vehiculo(null, "ABC-123", "Toyota", "Hilux", 2020,
-                "CAMIONETA", 15000, "ACTIVO");
-        Rol rol = new Rol("CONDUCTOR", "Conductores");
-        Usuario usuario = new Usuario(rol, "Juan", "Pérez", "juan@flotasegura.com",
-                "hash", "Q1", true, LocalDateTime.now());
-        when(vehiculoRepository.findById(1L)).thenReturn(Optional.of(vehiculo));
-        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(usuario));
+        Usuario conductor = mock(Usuario.class);
+
+        when(conductor.getId()).thenReturn(5L);
+
+        Vehiculo vehiculo = new Vehiculo(
+                conductor, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        when(usuarioRepository.findById(5L))
+                .thenReturn(Optional.of(conductor));
+
         when(lecturaKilometrajeRepository.save(any(LecturaKilometraje.class)))
                 .thenAnswer(i -> i.getArgument(0));
-        when(vehiculoRepository.save(any(Vehiculo.class))).thenAnswer(i -> i.getArgument(0));
+
+        when(vehiculoRepository.save(any(Vehiculo.class)))
+                .thenAnswer(i -> i.getArgument(0));
 
         LecturaKilometraje resultado = vehiculoService.registrarKilometraje(
-                1L, new LecturaKilometrajeRequest(2L, 15250));
+                1L, 5L, "Conductor",
+                new LecturaKilometrajeRequest(15250)
+        );
 
         assertEquals(15250, resultado.getKilometraje());
         assertEquals(15250, vehiculo.getKmActual());
+        assertEquals(conductor, resultado.getUsuario());
+        assertEquals(
+                LocalDateTime.of(2026, 1, 1, 10, 0),
+                resultado.getFechaLectura()
+        );
+
         verify(vehiculoRepository).save(vehiculo);
+        verify(estadoMantenimientoService).recalcularVehiculo(vehiculo);
     }
 
     @Test
     void registrarKilometrajeRechazaVehiculoInexistente() {
-        when(vehiculoRepository.findById(99L)).thenReturn(Optional.empty());
+        when(vehiculoRepository.findById(99L))
+                .thenReturn(Optional.empty());
 
-        assertThrows(RecursoNoEncontradoException.class,
-                () -> vehiculoService.registrarKilometraje(99L, new LecturaKilometrajeRequest(1L, 100)));
+        assertThrows(
+                RecursoNoEncontradoException.class,
+                () -> vehiculoService.registrarKilometraje(
+                        99L, 5L, "Conductor",
+                        new LecturaKilometrajeRequest(100))
+        );
 
-        verify(lecturaKilometrajeRepository, never()).save(any(LecturaKilometraje.class));
+        verify(lecturaKilometrajeRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarKilometrajeRechazaUnValorMenorAlUltimo() {
+        Usuario conductor = mock(Usuario.class);
+
+        when(conductor.getId()).thenReturn(5L);
+
+        Vehiculo vehiculo = new Vehiculo(
+                conductor, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        ReglaNegocioException ex = assertThrows(
+                ReglaNegocioException.class,
+                () -> vehiculoService.registrarKilometraje(
+                        1L, 5L, "Conductor",
+                        new LecturaKilometrajeRequest(14999))
+        );
+
+        assertEquals(
+                "El kilometraje no puede ser menor al último registrado.",
+                ex.getMessage()
+        );
+
+        assertEquals(15000, vehiculo.getKmActual());
+
+        verify(lecturaKilometrajeRepository, never()).save(any());
+        verify(vehiculoRepository, never()).save(any());
+        verify(estadoMantenimientoService, never()).recalcularVehiculo(any());
+    }
+
+    @Test
+    void registrarKilometrajeAceptaUnValorIgualAlUltimo() {
+        Usuario conductor = mock(Usuario.class);
+
+        when(conductor.getId()).thenReturn(5L);
+
+        Vehiculo vehiculo = new Vehiculo(
+                conductor, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        when(usuarioRepository.findById(5L))
+                .thenReturn(Optional.of(conductor));
+
+        when(lecturaKilometrajeRepository.save(any()))
+                .thenAnswer(i -> i.getArgument(0));
+
+        LecturaKilometraje resultado = vehiculoService.registrarKilometraje(
+                1L, 5L, "Conductor",
+                new LecturaKilometrajeRequest(15000)
+        );
+
+        assertEquals(15000, resultado.getKilometraje());
+
+        verify(estadoMantenimientoService).recalcularVehiculo(vehiculo);
+    }
+
+    @Test
+    void registrarKilometrajeRechazaOtroConductor() {
+        Usuario conductor = mock(Usuario.class);
+
+        when(conductor.getId()).thenReturn(5L);
+
+        Vehiculo vehiculo = new Vehiculo(
+                conductor, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        AccessDeniedException ex = assertThrows(
+                AccessDeniedException.class,
+                () -> vehiculoService.registrarKilometraje(
+                        1L, 6L, "Conductor",
+                        new LecturaKilometrajeRequest(16000))
+        );
+
+        assertEquals(
+                "El vehículo no está asignado al conductor.",
+                ex.getMessage()
+        );
+
+        verify(lecturaKilometrajeRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarKilometrajeRechazaVehiculoSinConductor() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> vehiculoService.registrarKilometraje(
+                        1L, 5L, "Conductor",
+                        new LecturaKilometrajeRequest(16000))
+        );
+
+        verify(lecturaKilometrajeRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarKilometrajeRechazaUsuarioInexistente() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        when(usuarioRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                RecursoNoEncontradoException.class,
+                () -> vehiculoService.registrarKilometraje(
+                        1L, 99L, "Administrador",
+                        new LecturaKilometrajeRequest(16000))
+        );
+
+        verify(lecturaKilometrajeRepository, never()).save(any());
+    }
+
+    @Test
+    void listarKilometrajesDevuelveElHistorial() {
+        Usuario conductor = mock(Usuario.class);
+
+        when(conductor.getId()).thenReturn(5L);
+
+        Vehiculo vehiculo = new Vehiculo(
+                conductor, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        LecturaKilometraje lectura = new LecturaKilometraje(
+                vehiculo, conductor, 15000,
+                LocalDateTime.of(2026, 1, 1, 10, 0)
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        when(lecturaKilometrajeRepository
+                .findByVehiculoIdOrderByFechaLecturaDesc(1L))
+                .thenReturn(List.of(lectura));
+
+        assertEquals(
+                List.of(lectura),
+                vehiculoService.listarKilometrajes(1L, 5L, "Conductor")
+        );
+    }
+
+    @Test
+    void listarKilometrajesRechazaVehiculoNoAsignado() {
+        Vehiculo vehiculo = new Vehiculo(
+                null, "ABC-123", "Toyota", "Hilux",
+                2020, "CAMIONETA", 15000, "ACTIVO"
+        );
+
+        when(vehiculoRepository.findById(1L))
+                .thenReturn(Optional.of(vehiculo));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> vehiculoService.listarKilometrajes(
+                        1L, 5L, "Conductor")
+        );
+
+        verify(lecturaKilometrajeRepository, never())
+                .findByVehiculoIdOrderByFechaLecturaDesc(any());
+    }
+
+    @Test
+    void listarMisVehiculosConsultaLosVehiculosDelConductor() {
+        when(vehiculoRepository.findByConductorId(5L))
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), vehiculoService.listarMisVehiculos(5L));
+
+        verify(vehiculoRepository).findByConductorId(5L);
     }
 
     @Test

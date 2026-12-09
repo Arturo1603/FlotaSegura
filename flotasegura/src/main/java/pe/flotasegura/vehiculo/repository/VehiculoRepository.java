@@ -16,4 +16,6 @@ public interface VehiculoRepository extends JpaRepository<Vehiculo, Long> {
 
     List<Vehiculo> findByTipoIgnoreCaseAndEstadoIgnoreCase(
             String tipo, String estado);
+
+    List<Vehiculo> findByConductorId(Long conductorId);
 }

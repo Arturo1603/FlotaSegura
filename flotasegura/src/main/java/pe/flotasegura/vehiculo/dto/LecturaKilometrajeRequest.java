@@ -5,11 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 
 public record LecturaKilometrajeRequest(
-        @Schema(description = "Identificador del usuario que registra la lectura.", example = "1")
-        @NotNull
-        Long usuarioId,
-
-        @Schema(description = "Kilometraje leído; no puede ser negativo.", example = "15250")
+        @Schema(description = "Kilometraje leído; no puede ser negativo.", example = "85000")
         @NotNull @PositiveOrZero
         Integer kilometraje
 ) {

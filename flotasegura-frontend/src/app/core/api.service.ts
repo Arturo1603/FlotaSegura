@@ -28,6 +28,8 @@ import {
   Vehiculo,
   Conductor,
   VehiculoRequest,
+  LecturaKilometraje,
+  LecturaKilometrajeRequest,
 } from './models';
 
 type Parametros = Record<string, string | number | boolean>;
@@ -142,6 +144,21 @@ export class ApiService {
 
   getConductores(): Observable<Conductor[]> {
     return this.get<Conductor[]>('/vehiculos/conductores');
+  }
+
+  getMisVehiculos(): Observable<Vehiculo[]> {
+    return this.get<Vehiculo[]>('/vehiculos/mis-vehiculos');
+  }
+
+  getKilometrajes(vehiculoId: number): Observable<LecturaKilometraje[]> {
+    return this.get<LecturaKilometraje[]>(`/vehiculos/${vehiculoId}/kilometraje`);
+  }
+
+  registrarKilometraje(
+    vehiculoId: number,
+    body: LecturaKilometrajeRequest,
+  ): Observable<LecturaKilometraje> {
+    return this.post<LecturaKilometraje>(`/vehiculos/${vehiculoId}/kilometraje`, body);
   }
 
   asignarRutaVehiculo(id: number, conductorId: number): Observable<Vehiculo> {

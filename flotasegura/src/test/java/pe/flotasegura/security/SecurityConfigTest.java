@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -127,6 +128,9 @@ class SecurityConfigTest {
             String tokenAdministrador = jwtService.generarToken(
                     1L, "admin@prueba.pe", "Administrador");
 
+            String tokenMecanico = jwtService.generarToken(
+                    3L, "mecanico@prueba.pe", "Mecánico");
+
             mvc.perform(get("/api/v1/vehiculos/conductores"))
                     .andExpect(status().isUnauthorized());
 
@@ -149,6 +153,35 @@ class SecurityConfigTest {
                             .header("Authorization",
                                     "Bearer " + tokenAdministrador))
                     .andExpect(status().isOk());
+            mvc.perform(post("/api/v1/vehiculos/1/kilometraje"))
+                    .andExpect(status().isUnauthorized());
+
+            mvc.perform(post("/api/v1/vehiculos/1/kilometraje")
+                            .header("Authorization", "Bearer " + tokenMecanico))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(post("/api/v1/vehiculos/1/kilometraje")
+                            .header("Authorization", "Bearer " + tokenJefe))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/vehiculos/1/kilometraje")
+                            .header("Authorization", "Bearer " + tokenMecanico))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/vehiculos/mis-vehiculos")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get("/api/v1/vehiculos/mis-vehiculos")
+                            .header("Authorization", "Bearer " + tokenJefe))
+                    .andExpect(status().isForbidden());
+
+            mvc.perform(get("/api/v1/vehiculos/1/kilometraje")
+                            .header("Authorization", "Bearer " + tokenJefe))
+                    .andExpect(status().isOk());
+            mvc.perform(patch("/api/v1/vehiculos/1/asignar-ruta")
+                            .header("Authorization", "Bearer " + tokenConductor))
+                    .andExpect(status().isForbidden());
         }
     }
 }

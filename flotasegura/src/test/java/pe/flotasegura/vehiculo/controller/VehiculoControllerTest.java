@@ -18,8 +18,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import pe.flotasegura.usuario.model.Usuario;
+import pe.flotasegura.security.JwtService;
+import pe.flotasegura.vehiculo.dto.LecturaKilometrajeRequest;
+import pe.flotasegura.vehiculo.model.LecturaKilometraje;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -30,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class VehiculoControllerTest {
@@ -218,5 +226,146 @@ class VehiculoControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.mensaje")
                         .value("Ya existe un vehículo con la placa indicada."));
+    }
+
+    private UsernamePasswordAuthenticationToken autenticacionConductor() {
+        return new UsernamePasswordAuthenticationToken(
+                new JwtService.JwtClaims(
+                        5L, "conductor@prueba.pe", "Conductor", 0L
+                ),
+                null,
+                List.of(new SimpleGrantedAuthority("Conductor"))
+        );
+    }
+
+    @Test
+    void registrarKilometrajeDevuelve201() throws Exception {
+        Usuario conductor = mock(Usuario.class);
+
+        when(conductor.getId()).thenReturn(5L);
+
+        LecturaKilometraje lectura = new LecturaKilometraje(
+                vehiculo, conductor, 16000,
+                LocalDateTime.of(2026, 1, 1, 10, 0)
+        );
+
+        when(vehiculoService.registrarKilometraje(
+                1L, 5L, "Conductor",
+                new LecturaKilometrajeRequest(16000)))
+                .thenReturn(lectura);
+
+        mockMvc.perform(post("/api/v1/vehiculos/1/kilometraje")
+                        .principal(autenticacionConductor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"kilometraje":16000}
+                            """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kilometraje").value(16000))
+                .andExpect(jsonPath("$.usuarioId").value(5));
+    }
+
+    @Test
+    void registrarKilometrajeRechazaValorNegativo() throws Exception {
+        mockMvc.perform(post("/api/v1/vehiculos/1/kilometraje")
+                        .principal(autenticacionConductor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"kilometraje":-100}
+                            """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.estado").value(400));
+    }
+
+    @Test
+    void registrarKilometrajeRechazaValorMenorCon422() throws Exception {
+        when(vehiculoService.registrarKilometraje(
+                1L, 5L, "Conductor",
+                new LecturaKilometrajeRequest(14999)))
+                .thenThrow(new ReglaNegocioException(
+                        "El kilometraje no puede ser menor al último registrado."
+                ));
+
+        mockMvc.perform(post("/api/v1/vehiculos/1/kilometraje")
+                        .principal(autenticacionConductor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"kilometraje":14999}
+                            """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.mensaje").value(
+                        "El kilometraje no puede ser menor al último registrado."
+                ));
+    }
+
+    @Test
+    void registrarKilometrajeRechazaVehiculoNoAsignadoCon403()
+            throws Exception {
+
+        when(vehiculoService.registrarKilometraje(
+                2L, 5L, "Conductor",
+                new LecturaKilometrajeRequest(16000)))
+                .thenThrow(new AccessDeniedException(
+                        "El vehículo no está asignado al conductor."
+                ));
+
+        mockMvc.perform(post("/api/v1/vehiculos/2/kilometraje")
+                        .principal(autenticacionConductor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"kilometraje":16000}
+                            """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.estado").value(403))
+                .andExpect(jsonPath("$.mensaje").value(
+                        "El vehículo no está asignado al conductor."
+                ));
+    }
+
+    @Test
+    void registrarKilometrajeDevuelve404CuandoNoExisteVehiculo()
+            throws Exception {
+
+        when(vehiculoService.registrarKilometraje(
+                99L, 5L, "Conductor",
+                new LecturaKilometrajeRequest(16000)))
+                .thenThrow(new RecursoNoEncontradoException(
+                        "No existe un vehículo con el ID 99."
+                ));
+
+        mockMvc.perform(post("/api/v1/vehiculos/99/kilometraje")
+                        .principal(autenticacionConductor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"kilometraje":16000}
+                            """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listarKilometrajesDevuelve200() throws Exception {
+        when(vehiculoService.listarKilometrajes(
+                1L, 5L, "Conductor"))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/vehiculos/1/kilometraje")
+                        .principal(autenticacionConductor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void listarMisVehiculosDevuelveLosVehiculosDelUsuario()
+            throws Exception {
+
+        when(vehiculoService.listarMisVehiculos(5L))
+                .thenReturn(List.of(vehiculo));
+
+        mockMvc.perform(get("/api/v1/vehiculos/mis-vehiculos")
+                        .principal(autenticacionConductor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].placa").value("ABC-123"));
+
+        verify(vehiculoService).listarMisVehiculos(5L);
     }
 }

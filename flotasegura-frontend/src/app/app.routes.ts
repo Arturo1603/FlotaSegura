@@ -89,6 +89,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'kilometraje',
+        data: { title: 'Registrar kilometraje', roles: ROLES_CONDUCTOR },
+        canActivate: [roleGuard],
+        loadComponent: () =>
+          import('./vehiculos/kilometraje.component').then((m) => m.KilometrajeComponent),
+      },
+      {
         path: 'documentos',
         data: { title: 'Documentos', roles: ROLES_GESTION },
         canActivate: [roleGuard],

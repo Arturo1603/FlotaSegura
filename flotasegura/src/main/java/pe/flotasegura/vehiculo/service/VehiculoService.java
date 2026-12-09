@@ -16,6 +16,7 @@ import pe.flotasegura.vehiculo.model.LecturaKilometraje;
 import pe.flotasegura.vehiculo.model.Vehiculo;
 import pe.flotasegura.vehiculo.repository.LecturaKilometrajeRepository;
 import pe.flotasegura.vehiculo.repository.VehiculoRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.time.Clock;
 
 @Service
 public class VehiculoService {
@@ -38,20 +40,44 @@ public class VehiculoService {
     private final PlanMantenimientoRepository planMantenimientoRepository;
     private final ProgramacionMantenimientoRepository programacionMantenimientoRepository;
     private final EstadoMantenimientoService estadoMantenimientoService;
+    private final Clock clock;
 
     @Autowired
-    public VehiculoService(VehiculoRepository vehiculoRepository,
-                           UsuarioRepository usuarioRepository,
-                           LecturaKilometrajeRepository lecturaKilometrajeRepository,
-                           PlanMantenimientoRepository planMantenimientoRepository,
-                           ProgramacionMantenimientoRepository programacionMantenimientoRepository,
-                           EstadoMantenimientoService estadoMantenimientoService) {
+    public VehiculoService(
+            VehiculoRepository vehiculoRepository,
+            UsuarioRepository usuarioRepository,
+            LecturaKilometrajeRepository lecturaKilometrajeRepository,
+            PlanMantenimientoRepository planMantenimientoRepository,
+            ProgramacionMantenimientoRepository programacionMantenimientoRepository,
+            EstadoMantenimientoService estadoMantenimientoService) {
+
+        this(
+                vehiculoRepository,
+                usuarioRepository,
+                lecturaKilometrajeRepository,
+                planMantenimientoRepository,
+                programacionMantenimientoRepository,
+                estadoMantenimientoService,
+                Clock.systemDefaultZone()
+        );
+    }
+
+    public VehiculoService(
+            VehiculoRepository vehiculoRepository,
+            UsuarioRepository usuarioRepository,
+            LecturaKilometrajeRepository lecturaKilometrajeRepository,
+            PlanMantenimientoRepository planMantenimientoRepository,
+            ProgramacionMantenimientoRepository programacionMantenimientoRepository,
+            EstadoMantenimientoService estadoMantenimientoService,
+            Clock clock) {
+
         this.vehiculoRepository = vehiculoRepository;
         this.usuarioRepository = usuarioRepository;
         this.lecturaKilometrajeRepository = lecturaKilometrajeRepository;
         this.planMantenimientoRepository = planMantenimientoRepository;
         this.programacionMantenimientoRepository = programacionMantenimientoRepository;
         this.estadoMantenimientoService = estadoMantenimientoService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -78,7 +104,7 @@ public class VehiculoService {
 
     private void asignarPlanesActivos(Vehiculo vehiculo) {
         List<PlanMantenimiento> planes = planMantenimientoRepository.findActivosParaTipoVehiculo(vehiculo.getTipo());
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(clock);
         for (PlanMantenimiento plan : planes) {
             Integer ultimoKm = vehiculo.getKmActual();
             Integer proximoKm = (ultimoKm != null && plan.getIntervaloKm() != null)
@@ -204,28 +230,77 @@ public class VehiculoService {
     }
 
     @Transactional
-    public LecturaKilometraje registrarKilometraje(Long vehiculoId, LecturaKilometrajeRequest request) {
+    public LecturaKilometraje registrarKilometraje(
+            Long vehiculoId,
+            Long usuarioId,
+            String rol,
+            LecturaKilometrajeRequest request) {
+
         Vehiculo vehiculo = buscarPorId(vehiculoId);
-        Usuario usuario = usuarioRepository.findById(request.usuarioId())
+
+        validarConductorAsignado(vehiculo, usuarioId, rol);
+
+        if (request.kilometraje() < vehiculo.getKmActual()) {
+            throw new ReglaNegocioException(
+                    "El kilometraje no puede ser menor al último registrado."
+            );
+        }
+
+        Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
-                        "No existe un usuario con el ID " + request.usuarioId() + "."));
+                        "No existe un usuario con el ID " + usuarioId + "."));
+
         LecturaKilometraje lectura = new LecturaKilometraje(
                 vehiculo,
                 usuario,
                 request.kilometraje(),
-                LocalDateTime.now()
+                LocalDateTime.now(clock)
         );
-        LecturaKilometraje guardada = lecturaKilometrajeRepository.save(lectura);
+
+        LecturaKilometraje guardada =
+                lecturaKilometrajeRepository.save(lectura);
+
         vehiculo.setKmActual(request.kilometraje());
         vehiculoRepository.save(vehiculo);
+
         estadoMantenimientoService.recalcularVehiculo(vehiculo);
+
         return guardada;
     }
 
     @Transactional(readOnly = true)
-    public List<LecturaKilometraje> listarKilometrajes(Long vehiculoId) {
-        buscarPorId(vehiculoId);
-        return lecturaKilometrajeRepository.findByVehiculoIdOrderByFechaLecturaDesc(vehiculoId);
+    public List<LecturaKilometraje> listarKilometrajes(
+            Long vehiculoId,
+            Long usuarioId,
+            String rol) {
+
+        Vehiculo vehiculo = buscarPorId(vehiculoId);
+
+        validarConductorAsignado(vehiculo, usuarioId, rol);
+
+        return lecturaKilometrajeRepository
+                .findByVehiculoIdOrderByFechaLecturaDesc(vehiculoId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Vehiculo> listarMisVehiculos(Long conductorId) {
+        return vehiculoRepository.findByConductorId(conductorId);
+    }
+
+    private void validarConductorAsignado(
+            Vehiculo vehiculo,
+            Long usuarioId,
+            String rol) {
+
+        if ("Conductor".equals(rol)
+                && (vehiculo.getConductor() == null
+                || !Objects.equals(
+                vehiculo.getConductor().getId(), usuarioId))) {
+
+            throw new AccessDeniedException(
+                    "El vehículo no está asignado al conductor."
+            );
+        }
     }
 
     private Usuario resolverConductor(Long conductorId) {
